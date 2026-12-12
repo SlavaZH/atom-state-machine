@@ -1,0 +1,35 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn
+
+# IntelliJ project files
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Visual Studio Code project files
+.vscode/
+
+# Flutter / Dart build and tool artifacts
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Package resolution file (recommended to ignore for package projects)
+pubspec.lock
+
+# Coverage reports
+coverage/
+
+# Documentation generator output
+doc/api/
