@@ -1205,4 +1205,96 @@ void main() {
       expect(find.text('A:init=1'), findsOneWidget);
     });
   });
+
+  group('AtomObserverScope', () {
+    testWidgets('AtomScope automatically picks up AtomObserver from AtomObserverScope', (tester) async {
+      final globalObserver = _TestAtomObserver();
+      final err = Exception('scoped error');
+      final stepA = TestStep('A', onExecute: (_, __) async => throw err);
+      late AtomEngine<TestContext> engine;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtomObserverScope(
+            observer: globalObserver,
+            child: AtomScope<TestContext>(
+              create: (_) => TestContext([TestScenario([stepA])]),
+              child: Builder(
+                builder: (ctx) {
+                  engine = AtomScope.engineOf<TestContext>(ctx);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await engine.handle();
+      expect(globalObserver.errors.length, equals(1));
+      expect(globalObserver.errors.first.$1, same(engine));
+      expect(globalObserver.errors.first.$2, equals(stepA));
+      expect(globalObserver.errors.first.$3, same(err));
+    });
+
+    testWidgets('local AtomScope(observer: ...) overrides AtomObserverScope', (tester) async {
+      final globalObserver = _TestAtomObserver();
+      final localObserver = _TestAtomObserver();
+      final err = Exception('local error');
+      final stepA = TestStep('A', onExecute: (_, __) async => throw err);
+      late AtomEngine<TestContext> engine;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtomObserverScope(
+            observer: globalObserver,
+            child: AtomScope<TestContext>(
+              observer: localObserver,
+              create: (_) => TestContext([TestScenario([stepA])]),
+              child: Builder(
+                builder: (ctx) {
+                  engine = AtomScope.engineOf<TestContext>(ctx);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await engine.handle();
+      expect(globalObserver.errors, isEmpty);
+      expect(localObserver.errors.length, equals(1));
+      expect(localObserver.errors.first.$3, same(err));
+    });
+
+    testWidgets('AtomObserverScope.maybeOf returns null when absent', (tester) async {
+      AtomObserver? found;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (ctx) {
+              found = AtomObserverScope.maybeOf(ctx);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(found, isNull);
+    });
+  });
+}
+
+final class _TestAtomObserver extends AtomObserver {
+  final List<(AtomEngine, AtomStep, Object, StackTrace)> errors = [];
+
+  @override
+  void onError(
+    AtomEngine engine,
+    AtomStep step,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    errors.add((engine, step, error, stackTrace));
+  }
 }

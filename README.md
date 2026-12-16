@@ -130,6 +130,35 @@ final class CreateOrderStep extends AtomStep<OrderContext, String> {
 onChanged: (value) => ctx.address.set(value),
 ```
 
+### 6. `AtomObserver` и `AtomObserverScope` (Наблюдение за ошибками)
+Для централизованного логирования и отправки ошибок в Crashlytics/Sentry без дублирования в каждом `AtomContext.onError` наследуйте `AtomObserver`:
+
+```dart
+final class AppAtomObserver extends AtomObserver {
+  const AppAtomObserver();
+
+  @override
+  void onError(
+    AtomEngine engine,
+    AtomStep step,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    logger.e('Step ${step.runtimeType} failed', error: error, stackTrace: stackTrace);
+  }
+}
+```
+
+Подключается один раз в корне дерева через `AtomObserverScope` (все вложенные `AtomScope` подхватят его автоматически) либо локально через `AtomScope(observer: ...)` / `AtomEngine(ctx, observer: ...)`.
+`observer.onError` вызывается после снятия `isLoading` и **до** `AtomContext.onError` (исключение внутри самого observer перехватывается и не блокирует `AtomContext.onError`). Если `observer` не задан, движок выводит ошибку через `debugPrint`.
+
+```dart
+AtomObserverScope(
+  observer: const AppAtomObserver(),
+  child: const MyApp(),
+)
+```
+
 ---
 
 # 🎨 Виджеты Flutter (`state_management`)
@@ -141,6 +170,7 @@ onChanged: (value) => ctx.address.set(value),
 
 Поддерживает опциональные параметры:
 * `collapseStack: true` — сворачивание зацикленных переходов в истории.
+* `observer` — опциональный локальный `AtomObserver` (переопределяет наблюдателя из `AtomObserverScope`).
 * `onCreated: (ctx, engine) { ... }` — колбэк, вызываемый **один раз после первого кадра**, когда контекст и движок уже созданы. Это единственное безопасное место для автозапуска процесса (например, `engine.handle()`). Не вызывается, если виджет был удалён до завершения первого кадра.
 
 > ⚠️ **Строго не вызывайте `engine.handle()`, `goTo()`, `goToAndHandle()`, `resetFlow()` и другие методы, меняющие шаг, из `initState` или `build`.**

@@ -43,6 +43,9 @@ class AtomEngine<T extends AtomContext> {
   /// Флаг, включающий сворачивание стека истории при повторном посещении шага.
   final bool _collapseStack;
 
+  /// Опциональный наблюдатель за ошибками выполнения шагов.
+  final AtomObserver? _observer;
+
   /// Максимальный размер стека истории шагов.
   static const _maxStackLength = 500;
 
@@ -52,10 +55,16 @@ class AtomEngine<T extends AtomContext> {
   /// Создает экземпляр движка State Machine [AtomEngine].
   ///
   /// Принимает контекст [context], необязательный стартовый сценарий [scenario]
-  /// (если не указан, берется [AtomContext.initialScenario]) и флаг [collapseStack].
-  AtomEngine(T context, {AtomScenario? scenario, bool collapseStack = false})
-      : _context = context,
-        _collapseStack = collapseStack {
+  /// (если не указан, берется [AtomContext.initialScenario]), флаг [collapseStack]
+  /// и необязательного наблюдателя [observer].
+  AtomEngine(
+    T context, {
+    AtomScenario? scenario,
+    bool collapseStack = false,
+    AtomObserver? observer,
+  })  : _context = context,
+        _collapseStack = collapseStack,
+        _observer = observer {
     final scenarios = _context.scenarios;
     assert(scenarios.isNotEmpty);
     final AtomScenario currentScenario = scenario ?? _context.initialScenario;
@@ -225,10 +234,11 @@ class AtomEngine<T extends AtomContext> {
     } catch (e, st) {
       if (_isDisposed || !session.isActive) return;
 
+      final failedStep = currentStep;
       session.invalidate();
       _pendingRun = null;
-      debugPrint('AtomEngine error: $e\n$st');
-      _stepController.send(currentStep, false);
+      _stepController.send(failedStep, false);
+      _notifyError(failedStep, e, st);
       _context.onError.call(e, st);
       return;
     }
@@ -246,6 +256,21 @@ class AtomEngine<T extends AtomContext> {
     } catch (_) {
       _stepController.send(currentStep, false);
       rethrow;
+    }
+  }
+
+  /// Уведомляет [_observer] об ошибке шага (или пишет в `debugPrint`, если наблюдатель не задан).
+  void _notifyError(AtomStep step, Object error, StackTrace stackTrace) {
+    final observer = _observer;
+    if (observer == null) {
+      debugPrint('AtomEngine error: $error\n$stackTrace');
+      return;
+    }
+
+    try {
+      observer.onError(this, step, error, stackTrace);
+    } catch (observerError, observerStack) {
+      debugPrint('AtomObserver.onError failed: $observerError\n$observerStack');
     }
   }
 

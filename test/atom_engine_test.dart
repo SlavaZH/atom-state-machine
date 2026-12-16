@@ -1608,6 +1608,121 @@ void main() {
       expect(events, isEmpty);
     });
   });
+
+  group('AtomObserver', () {
+    test('receives engine, failedStep, error, stackTrace after isLoading=false and before ctx.onError', () async {
+      final order = <String>[];
+      final error = StateError('step boom');
+      bool? loadingInObserver;
+      late AtomEngine<TestContext> engineRef;
+
+      final failingStep = ActionStep(
+        'failing',
+        onExecute: (_, __) async => throw error,
+      );
+
+      final observer = _RecordingAtomObserver(
+        onErrorCallback: (engine, step, e, st) {
+          order.add('observer');
+          loadingInObserver = engine.isLoading;
+          expect(engine, same(engineRef));
+          expect(step, equals(failingStep));
+          expect(e, same(error));
+          expect(st, isNotNull);
+        },
+      );
+
+      final ctx = _CallbackErrorContext(
+        [TestScenario([failingStep, s1b])],
+        onErrorCallback: (e, st) {
+          order.add('context');
+          engineRef.goTo(s1b);
+        },
+      );
+      final engine = AtomEngine<TestContext>(ctx, observer: observer);
+      engineRef = engine;
+      addTearDown(() {
+        engine.dispose();
+        ctx.dispose();
+      });
+
+      await engine.handle();
+
+      expect(loadingInObserver, isFalse);
+      expect(order, equals(['observer', 'context']));
+      expect(observer.errors.length, equals(1));
+      expect(engine.currentStep, equals(s1b));
+    });
+
+    test('throwing inside observer.onError is isolated and does not block ctx.onError', () async {
+      final error = Exception('business error');
+      final failingStep = ActionStep(
+        'failing',
+        onExecute: (_, __) async => throw error,
+      );
+
+      final throwingObserver = _RecordingAtomObserver(
+        onErrorCallback: (_, __, ___, ____) => throw StateError('logger crashed'),
+      );
+
+      final ctx = TestContext([TestScenario([failingStep, s1b])]);
+      final engine = AtomEngine<TestContext>(ctx, observer: throwingObserver);
+      addTearDown(() {
+        engine.dispose();
+        ctx.dispose();
+      });
+
+      await expectLater(engine.handle(), completes);
+      expect(ctx.errors.length, equals(1));
+      expect(ctx.errors.first.$1, same(error));
+      expect(engine.isLoading, isFalse);
+    });
+
+    test('observer.onError is not called for errors arriving after cancel() or dispose()', () async {
+      final cancelCompleter = Completer<AtomStep?>();
+      final disposeCompleter = Completer<AtomStep?>();
+      final step1 = ActionStep('s1', onExecute: (_, __) => cancelCompleter.future);
+      final step2 = ActionStep('s2', onExecute: (_, __) => disposeCompleter.future);
+      final observer = _RecordingAtomObserver();
+
+      final ctx = TestContext([TestScenario([step1, step2])]);
+      final engine = AtomEngine<TestContext>(ctx, observer: observer);
+      addTearDown(ctx.dispose);
+
+      // Cancel then late error
+      final f1 = engine.handle();
+      expect(engine.cancel(), isTrue);
+      cancelCompleter.completeError(Exception('late cancel error'));
+      await f1;
+      expect(observer.errors, isEmpty);
+
+      // Dispose then late error
+      engine.goTo(step2);
+      final f2 = engine.handle();
+      engine.dispose();
+      disposeCompleter.completeError(Exception('late dispose error'));
+      await f2;
+      expect(observer.errors, isEmpty);
+    });
+  });
+}
+
+final class _RecordingAtomObserver extends AtomObserver {
+  final List<(AtomEngine, AtomStep, Object, StackTrace)> errors = [];
+  final void Function(AtomEngine, AtomStep, Object, StackTrace)? onErrorCallback;
+
+  _RecordingAtomObserver({this.onErrorCallback});
+
+  @override
+  void onError(
+    AtomEngine engine,
+    AtomStep step,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    errors.add((engine, step, error, stackTrace));
+    onErrorCallback?.call(engine, step, error, stackTrace);
+  }
 }
 
 base class _CallbackErrorContext extends TestContext {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/core_components.dart';
+import 'atom_observer_scope.dart';
 
 /// Виджет-провайдер для внедрения контекста [AtomContext] и движка [AtomEngine] в дерево виджетов.
 ///
@@ -28,6 +29,12 @@ class AtomScope<T extends AtomContext> extends StatefulWidget {
   /// Колбэк не вызывается, если виджет был удален из дерева до окончания первого кадра.
   final void Function(T ctx, AtomEngine<T> engine)? onCreated;
 
+  /// Необязательный локальный наблюдатель [AtomObserver] для этого движка.
+  ///
+  /// Если не передан, автоматически используется наблюдатель из ближайшего
+  /// предка [AtomObserverScope] (если он присутствует в дереве).
+  final AtomObserver? observer;
+
   /// Дочернее дерево виджетов.
   final Widget child;
 
@@ -38,6 +45,7 @@ class AtomScope<T extends AtomContext> extends StatefulWidget {
     required this.create,
     this.collapseStack = false,
     this.onCreated,
+    this.observer,
   });
 
   /// Возвращает контекст [T] из ближайшего предка [AtomScope].
@@ -86,7 +94,11 @@ class _AtomScopeState<T extends AtomContext> extends State<AtomScope<T>> {
     final ctx = widget.create(context);
     final AtomEngine<T> engine;
     try {
-      engine = AtomEngine(ctx, collapseStack: widget.collapseStack);
+      engine = AtomEngine(
+        ctx,
+        collapseStack: widget.collapseStack,
+        observer: widget.observer ?? AtomObserverScope.maybeOf(context),
+      );
     } catch (_) {
       ctx.dispose();
       rethrow;
