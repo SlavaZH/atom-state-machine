@@ -682,14 +682,14 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pump();
 
-      // UI rolls back immediately even while the abandoned future is still pending
-      expect(find.text('Step:A'), findsOneWidget);
+      // UI stays on stepB with loading cleared immediately even while the abandoned future is still pending
+      expect(find.text('Step:B'), findsOneWidget);
       expect(engine.canCancel, isFalse);
 
       completer.complete(null);
       await future;
       await tester.pump();
-      expect(find.text('Step:A'), findsOneWidget);
+      expect(find.text('Step:B'), findsOneWidget);
     });
 
     testWidgets('cancelled step using AtomSession does not mutate AtomField or deliver stale events to UI', (tester) async {
@@ -738,7 +738,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Cancel'));
       await tester.pump();
-      expect(find.text('Step:A:initial'), findsOneWidget);
+      expect(find.text('Step:B:initial'), findsOneWidget);
 
       completer.complete();
       await future;
@@ -746,7 +746,7 @@ void main() {
 
       expect(label.value, equals('initial'));
       expect(receivedEvents, isEmpty);
-      expect(find.text('Step:A:initial'), findsOneWidget);
+      expect(find.text('Step:B:initial'), findsOneWidget);
     });
   });
 

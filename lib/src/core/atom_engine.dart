@@ -5,13 +5,6 @@ import 'core_components.dart';
 /// Локация шага, содержащая ссылку на сценарий, сам шаг и его индекс в сценарии.
 typedef _StepLocation = ({AtomScenario scenario, AtomStep step, int flowIndex});
 
-/// Снимок активного асинхронного запуска шага для поддержки отмены через abandon.
-typedef _PendingRun = ({
-  SessionHandle session,
-  _StepLocation rollbackLocation,
-  List<AtomStep> rollbackStack,
-});
-
 /// Движок State Machine, управляющий выполнением сценариев и навигацией по шагам.
 class AtomEngine<T extends AtomContext> {
   /// Исторический стек шагов для логики навигации "назад".
@@ -49,8 +42,8 @@ class AtomEngine<T extends AtomContext> {
   /// Максимальный размер стека истории шагов.
   static const _maxStackLength = 500;
 
-  /// Данные текущего активного запуска шага (если идет выполнение).
-  _PendingRun? _pendingRun;
+  /// Активная сессия текущего выполняемого шага (если идет выполнение).
+  SessionHandle? _pendingSession;
 
   /// Создает экземпляр движка State Machine [AtomEngine].
   ///
@@ -108,28 +101,21 @@ class AtomEngine<T extends AtomContext> {
   bool get isLoading => _stepController.isLoading;
 
   /// Возвращает `true`, если текущий выполняемый шаг можно отменить через [cancel].
-  bool get canCancel => _pendingRun != null && !_isDisposed;
+  bool get canCancel => _pendingSession != null && !_isDisposed;
 
   /// Отменяет текущее выполнение шага по принципу *abandon* (если [canCancel] == `true`).
   ///
   /// Возвращает `true`, если отмена выполнена; `false`, если загрузка не идет или движок завершен.
   ///
-  /// При отмене движок сразу снимает `isLoading`, откатывает текущий шаг и стек
-  /// к состоянию до запуска (актуально для [goToAndHandle]) и игнорирует
-  /// последующий результат или ошибку отмененной операции. Сама запущенная
-  /// `Future` в Dart при этом продолжает выполняться в фоне.
+  /// При отмене движок сразу снимает `isLoading`, оставаясь на текущем шаге,
+  /// помечает текущую [AtomSession] неактивной и игнорирует последующий результат
+  /// или ошибку отмененной операции. Сама запущенная `Future` в Dart при этом
+  /// продолжает выполняться в фоне.
   bool cancel() {
     if (!canCancel) return false;
 
-    final run = _pendingRun!;
-    run.session.invalidate();
-    _pendingRun = null;
-
-    _current = run.rollbackLocation;
-    _stack
-      ..clear()
-      ..addAll(run.rollbackStack);
-
+    _pendingSession!.invalidate();
+    _pendingSession = null;
     _stepController.send(_current.step, false);
 
     return true;
@@ -144,17 +130,14 @@ class AtomEngine<T extends AtomContext> {
     return _drawStep(step);
   }
 
-  /// Переходит на шаг [step] и сразу запускает его выполнение с данными [data].
+  /// Переходит на шаг [step] без промежуточной отрисовки и сразу запускает его выполнение с данными [data].
+  ///
+  /// При ошибке или вызове [cancel] автомат остается на шаге [step] со снятым `isLoading`.
   Future<void> goToAndHandle(AtomStep step, {Object? data}) async {
     if (_stepController.isLoading || _isDisposed) return;
 
     _setCurrentStep(step);
-
-    await _runStep(
-      data: data,
-      rollbackLocation: _current,
-      rollbackStack: List<AtomStep>.of(_stack),
-    );
+    await _runStep(data: data);
   }
 
   /// Устанавливает шаг [step] как текущий и обновляет стек истории.
@@ -208,25 +191,13 @@ class AtomEngine<T extends AtomContext> {
   Future<void> handle({Object? data}) async {
     if (_stepController.isLoading || _isDisposed) return;
 
-    await _runStep(
-      data: data,
-      rollbackLocation: _current,
-      rollbackStack: List<AtomStep>.of(_stack),
-    );
+    await _runStep(data: data);
   }
 
   /// Выполняет текущий шаг с поддержкой отмены через abandon и изоляцией сессии [AtomSession].
-  Future<void> _runStep({
-    Object? data,
-    required _StepLocation rollbackLocation,
-    required List<AtomStep> rollbackStack,
-  }) async {
+  Future<void> _runStep({Object? data}) async {
     final session = SessionHandle();
-    _pendingRun = (
-      session: session,
-      rollbackLocation: rollbackLocation,
-      rollbackStack: rollbackStack,
-    );
+    _pendingSession = session;
 
     _stepController.send(currentStep, true);
     if (_isDisposed || !session.isActive) return;
@@ -243,7 +214,7 @@ class AtomEngine<T extends AtomContext> {
 
       final failedStep = currentStep;
       session.invalidate();
-      _pendingRun = null;
+      _pendingSession = null;
       _stepController.send(failedStep, false);
       _notifyError(failedStep, e, st);
       _context.onError.call(e, st);
@@ -253,7 +224,7 @@ class AtomEngine<T extends AtomContext> {
     if (_isDisposed || !session.isActive) return;
 
     session.invalidate();
-    _pendingRun = null;
+    _pendingSession = null;
     try {
       if (nextStep != null) {
         _drawStep(nextStep);
@@ -343,8 +314,8 @@ class AtomEngine<T extends AtomContext> {
 
   /// Освобождает ресурсы движка и завершает работу [stepController].
   void dispose() {
-    _pendingRun?.session.invalidate();
-    _pendingRun = null;
+    _pendingSession?.invalidate();
+    _pendingSession = null;
     _stepController.dispose();
     _stepIndex.clear();
     _stack.clear();

@@ -458,7 +458,7 @@ void main() {
         expect(m.engine.prevStackStep(), equals(checkpoint));
       });
 
-      test('cancel during goToAndHandle to resetStack=true step restores previous stack', () async {
+      test('cancel during goToAndHandle to resetStack=true step stays on checkpoint with reset stack', () async {
         final completer = Completer<AtomStep?>();
         final checkpoint = ActionStep(
           'checkpoint-action',
@@ -476,13 +476,14 @@ void main() {
         expect(m.engine.isStartPoint, isTrue);
 
         expect(m.engine.cancel(), isTrue);
-        expect(m.engine.currentStep, equals(s1b));
-        expect(m.engine.isStartPoint, isFalse);
-        expect(m.engine.prevStackStep(), equals(s1a));
+        expect(m.engine.currentStep, equals(checkpoint));
+        expect(m.engine.isLoading, isFalse);
         expect(m.engine.isStartPoint, isTrue);
+        expect(m.engine.prevStackStep(), equals(checkpoint));
 
         completer.complete(null);
         await future;
+        expect(m.engine.currentStep, equals(checkpoint));
       });
 
       test('resetStack clears history and keeps currentStep when exceptFromStack=false', () {
@@ -899,9 +900,16 @@ void main() {
         expect(m.engine.cancel(), isFalse);
       });
 
-      test('cancel during goToAndHandle rolls back step, flowIndex, and stack (including collapseStack)', () async {
+      test('cancel during goToAndHandle stays on target step and preserves its flowIndex and stack (including collapseStack)', () async {
         final completer = Completer<AtomStep?>();
-        final targetStep = ActionStep('target', onExecute: (_, __) => completer.future);
+        var runCount = 0;
+        final targetStep = ActionStep(
+          'target',
+          onExecute: (_, __) {
+            runCount++;
+            return runCount == 1 ? completer.future : Future.value(null);
+          },
+        );
         final m = createMachine([
           const TestScenario([s1a, s1b, s1c]),
           TestScenario([targetStep, s2b]),
@@ -915,21 +923,22 @@ void main() {
         expect(m.engine.stepController.isLoading, isTrue);
 
         expect(m.engine.cancel(), isTrue);
-        expect(m.engine.currentStep, equals(s1b));
+        expect(m.engine.currentStep, equals(targetStep));
         expect(m.engine.stepController.isLoading, isFalse);
 
-        completer.complete(null);
+        completer.complete(s1c);
         await future;
 
-        // flowIndex and scenario were rolled back: handle() advances along scenario 1 to s1c
-        expect(m.engine.currentStep, equals(s1b));
+        // Abandoned result ignored; engine stays on targetStep with its flowIndex & stack
+        expect(m.engine.currentStep, equals(targetStep));
         await m.engine.handle();
-        expect(m.engine.currentStep, equals(s1c));
+        expect(m.engine.currentStep, equals(s2b));
+        expect(m.engine.prevStackStep(), equals(targetStep));
         expect(m.engine.prevStackStep(), equals(s1b));
         expect(m.engine.prevStackStep(), equals(s1a));
         expect(m.engine.isStartPoint, isTrue);
 
-        // Also test rollback when collapseStack=true would have truncated the stack
+        // With collapseStack=true, goToAndHandle collapses the stack and cancel keeps it collapsed
         final cycleCompleter = Completer<AtomStep?>();
         final cycleStep = ActionStep('cycle', onExecute: (_, __) => cycleCompleter.future);
         final m2 = createMachine(
@@ -940,11 +949,10 @@ void main() {
         );
         m2.engine.goTo(cycleStep);
         m2.engine.goTo(s1c);
-        // Stack is [s1a, cycleStep, s1c]
+        // Stack is [s1a, cycleStep, s1c]; goToAndHandle(cycleStep) collapses to [s1a, cycleStep]
         final cycleFuture = m2.engine.goToAndHandle(cycleStep);
         expect(m2.engine.cancel(), isTrue);
-        expect(m2.engine.currentStep, equals(s1c));
-        expect(m2.engine.prevStackStep(), equals(cycleStep));
+        expect(m2.engine.currentStep, equals(cycleStep));
         expect(m2.engine.prevStackStep(), equals(s1a));
         expect(m2.engine.isStartPoint, isTrue);
 
