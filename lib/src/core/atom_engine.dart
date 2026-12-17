@@ -66,20 +66,29 @@ class AtomEngine<T extends AtomContext> {
         _collapseStack = collapseStack,
         _observer = observer {
     final scenarios = _context.scenarios;
-    assert(scenarios.isNotEmpty);
-    final AtomScenario currentScenario = scenario ?? _context.initialScenario;
-    assert(scenarios.contains(currentScenario));
+    if (scenarios.isEmpty) {
+      throw ArgumentError('Scenarios list must not be empty');
+    }
 
-    for (final scenario in scenarios) {
-      final steps = scenario.steps;
-      assert(steps.isNotEmpty, 'Scenario $scenario has no steps');
+    final currentScenario = scenario ?? _context.initialScenario;
+    if (!scenarios.contains(currentScenario)) {
+      throw ArgumentError(
+        'Initial scenario $currentScenario does not belong to context scenarios',
+      );
+    }
+
+    for (final s in scenarios) {
+      final steps = s.steps;
+      if (steps.isEmpty) {
+        throw ArgumentError('Scenario $s has no steps');
+      }
+
       for (var i = 0; i < steps.length; i++) {
         final step = steps[i];
-        assert(
-          !_stepIndex.containsKey(step),
-          'Duplicate step $step found across scenarios',
-        );
-        _stepIndex[step] = (scenario: scenario, step: step, flowIndex: i);
+        if (_stepIndex.containsKey(step)) {
+          throw ArgumentError('Duplicate step $step found across scenarios');
+        }
+        _stepIndex[step] = (scenario: s, step: step, flowIndex: i);
       }
     }
 

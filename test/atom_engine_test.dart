@@ -165,34 +165,34 @@ void main() {
         expect(m.engine.isStartPoint, isTrue);
       });
 
-      test('throws AssertionError on empty scenarios', () {
+      test('throws ArgumentError on empty scenarios', () {
         final emptyCtx = TestContext([]);
         addTearDown(emptyCtx.dispose);
 
-        expect(() => AtomEngine(emptyCtx), throwsAssertionError);
+        expect(() => AtomEngine(emptyCtx), throwsArgumentError);
       });
 
-      test('throws AssertionError when any scenario has empty steps', () {
+      test('throws ArgumentError when any scenario has empty steps', () {
         final firstEmptyCtx = TestContext([const TestScenario([])]);
         addTearDown(firstEmptyCtx.dispose);
-        expect(() => AtomEngine(firstEmptyCtx), throwsAssertionError);
+        expect(() => AtomEngine(firstEmptyCtx), throwsArgumentError);
 
         final secondEmptyCtx = TestContext([
           const TestScenario([s1a]),
           const TestScenario([]),
         ]);
         addTearDown(secondEmptyCtx.dispose);
-        expect(() => AtomEngine(secondEmptyCtx), throwsAssertionError);
+        expect(() => AtomEngine(secondEmptyCtx), throwsArgumentError);
       });
 
-      test('throws AssertionError when initial scenario is not in scenarios', () {
+      test('throws ArgumentError when initial scenario is not in scenarios', () {
         const externalScenario = TestScenario([s2a]);
         final ctx = TestContext([const TestScenario([s1a])]);
         addTearDown(ctx.dispose);
 
         expect(
           () => AtomEngine(ctx, scenario: externalScenario),
-          throwsAssertionError,
+          throwsArgumentError,
         );
 
         final badDefaultCtx = TestContext(
@@ -200,22 +200,22 @@ void main() {
           initialScenario: externalScenario,
         );
         addTearDown(badDefaultCtx.dispose);
-        expect(() => AtomEngine(badDefaultCtx), throwsAssertionError);
+        expect(() => AtomEngine(badDefaultCtx), throwsArgumentError);
       });
 
-      test('throws AssertionError on duplicate steps within or across scenarios', () {
+      test('throws ArgumentError on duplicate steps within or across scenarios', () {
         final dupSameScenarioCtx = TestContext([
           const TestScenario([s1a, s1b, s1a]),
         ]);
         addTearDown(dupSameScenarioCtx.dispose);
-        expect(() => AtomEngine(dupSameScenarioCtx), throwsAssertionError);
+        expect(() => AtomEngine(dupSameScenarioCtx), throwsArgumentError);
 
         final dupAcrossScenariosCtx = TestContext([
           const TestScenario([s1a, s1b]),
           const TestScenario([s2a, s1b]),
         ]);
         addTearDown(dupAcrossScenariosCtx.dispose);
-        expect(() => AtomEngine(dupAcrossScenariosCtx), throwsAssertionError);
+        expect(() => AtomEngine(dupAcrossScenariosCtx), throwsArgumentError);
       });
     });
 

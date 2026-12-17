@@ -26,7 +26,10 @@ abstract base class AtomStep<T extends AtomContext, V> {
     this.exceptFromStack = false,
     this.allowBack = true,
     this.resetStack = false,
-  }) : assert(!(exceptFromStack && resetStack));
+  }) : assert(
+          !(exceptFromStack && resetStack),
+          'AtomStep cannot have both exceptFromStack and resetStack set to true',
+        );
 
   /// Выполняет бизнес-логику шага.
   ///
