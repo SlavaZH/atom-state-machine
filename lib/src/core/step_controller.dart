@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import './step.dart';
+import 'step.dart';
 
 /// Публичное read-only представление текущего шага и статуса загрузки движка.
 ///

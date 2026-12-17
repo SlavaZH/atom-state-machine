@@ -890,7 +890,7 @@ void main() {
         final parsingStep = ActionStep(
           'parse',
           onExecute: (ctx, data) async {
-            final dynamic raw = 42;
+            const dynamic raw = 42;
             final _ = raw as String; // simulates JSON parsing TypeError
             return null;
           },
@@ -1170,7 +1170,7 @@ void main() {
       test('stepController is a read-only view: send/dispose are not reachable', () {
         const a = PassiveStep('A');
         const b = PassiveStep('B');
-        final engine = AtomEngine(TestContext([TestScenario([a, b])]));
+        final engine = AtomEngine(TestContext([const TestScenario([a, b])]));
         final view = engine.stepController;
 
         expect(view, isA<StepStateListenable>());

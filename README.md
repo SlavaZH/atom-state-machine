@@ -11,7 +11,7 @@
 # 🌟 Ключевые возможности
 
 * **Полное разделение ответственности (Separation of Concerns):**  
-  Движок написан на чистом Dart. Виджеты Flutter являются декларативной визуализацией текущего шага (`AtomStep`) и статуса загрузки (`isLoading`).
+  Ядро движка полностью отделено от виджетов Flutter UI. Виджеты Flutter являются декларативной визуализацией текущего шага (`AtomStep`) и статуса загрузки (`isLoading`).
 * **Моделирование сценариев (`AtomScenario<T>`):**  
   Поддержка одного или нескольких сценариев (`List<AtomScenario<T>>`) в рамках единого контекста процесса (`AtomContext`).
 * **Исполнительные шаги (`AtomStep<T>`)**:  
@@ -23,7 +23,7 @@
 * **Безопасная навигация и стек истории**:  
   История переходов по шагам с возможностью блокировки возврата (`allowBack = false`), исключения шагов из стека (`exceptFromStack = true`), сброса истории при входе на шаг (`resetStack = true` — «точка невозврата») и сворачивания зацикленной истории (`collapseStack = true`).
 * **Одноразовые события UI (`EventController` & `AtomEvent`)**:  
-  Очередь событий для сайд-эффектов UI (показ SnackBar, навигация вне автомата, открытие диалогов).
+  Асинхронный broadcast-поток событий для сайд-эффектов UI (показ SnackBar, навигация вне автомата, открытие диалогов).
 * **Готовые виджеты интеграции с Flutter (`state_management`)**:  
   Виджеты `AtomScope`, `StepBuilder`, `StepListener`, `EventListener` и единый `AtomConsumer`.
 
@@ -227,7 +227,7 @@ StepListener<MyContext>(
 ```
 
 ### `EventListener<T extends AtomContext>`
-Виджет-слушатель для одноразовых событий `AtomEvent`:
+Виджет-слушатель для одноразовых событий `AtomEvent` (подписывается на асинхронный broadcast-поток `EventController.stream`; размещайте его на уровне `AtomScope`, а не внутри временных виджетов шагов, так как события при отсутствии слушателей не буферизуются):
 ```dart
 EventListener<MyContext>(
   listener: (context, event) {
@@ -245,7 +245,7 @@ EventListener<MyContext>(
 Единый компоновщик, объединяющий `StepListener`, `EventListener` и `StepBuilder`:
 ```dart
 AtomConsumer<MyContext>(
-  eventListener: (context, event) switch (event) {
+  eventListener: (context, event) => switch (event) {
     final ShowToastEvent e => showToast(e.text),
     _ => null,
   },
@@ -292,40 +292,51 @@ class CourierSortScreen extends StatelessWidget {
           ),
         );
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Courier Sort'),
-          leading: Builder(
-            builder: (context) {
-              final engine = AtomScope.engineOf<CourierSortContext>(context);
-              return IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  if (engine.isStartPoint && engine.currentStep.allowBack) {
-                    Navigator.of(context).pop();
-                    return;
-                  }
-                  engine.prevStackStep();
-                },
-              );
+      child: AtomConsumer<CourierSortContext>(
+        eventListener: (context, event) {
+          // Обработка одноразовых событий AtomEvent
+        },
+        builder: (context, step, isLoading) {
+          final engine = AtomScope.engineOf<CourierSortContext>(context);
+          final canExitScreen =
+              engine.isStartPoint && step.allowBack && !isLoading;
+
+          return PopScope(
+            canPop: canExitScreen,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && !isLoading) {
+                engine.prevStackStep();
+              }
             },
-          ),
-        ),
-        body: AtomConsumer<CourierSortContext>(
-          eventListener: (context, event) {
-            // Обработка одноразовых событий AtomEvent
-          },
-          builder: (context, step, isLoading) {
-            if (isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return switch (step) {
-              final InitialStep _ => const InitialStepWidget(),
-              final ProcessStep s => ProcessStepWidget(step: s),
-              _ => const SizedBox.shrink(),
-            };
-          },
-        ),
+            child: Scaffold(
+              appBar: AppBar(
+                title: const Text('Courier Sort'),
+                automaticallyImplyLeading: false,
+                leading: step.allowBack
+                    ? IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                if (engine.isStartPoint) {
+                                  Navigator.of(context).pop();
+                                  return;
+                                }
+                                engine.prevStackStep();
+                              },
+                      )
+                    : null,
+              ),
+              body: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : switch (step) {
+                      final InitialStep _ => const InitialStepWidget(),
+                      final ProcessStep s => ProcessStepWidget(step: s),
+                      _ => const SizedBox.shrink(),
+                    },
+            ),
+          );
+        },
       ),
     );
   }
@@ -336,7 +347,7 @@ class CourierSortScreen extends StatelessWidget {
 
 # 🧪 Тестирование
 
-Пакет покрыт Unit тестами (`test/atom_engine_test.dart`).
+Пакет покрыт Unit- и Widget-тестами (`test/atom_engine_test.dart`, `test/state_management_widgets_test.dart`).
 
 Для запуска тестов:
 ```bash

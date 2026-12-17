@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../core/core_components.dart';
 import 'atom_observer_scope.dart';
 
@@ -68,7 +68,7 @@ class AtomScope<T extends AtomContext> extends StatefulWidget {
   /// Выбрасывает [StateError], если [AtomScope] соответствующего типа не найден.
   static AtomEngine<T> engineOf<T extends AtomContext>(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<_AtomInherited<T>>();
-    if (scope == null) throw StateError('AtomEngine<$T> not found in context');
+    if (scope == null) throw StateError('AtomScope<$T> not found in context');
 
     return scope.engine;
   }

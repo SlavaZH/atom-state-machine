@@ -272,7 +272,9 @@ class AtomEngine<T extends AtomContext> {
     if (_stepController.isLoading ||
         _isDisposed ||
         !currentStep.allowBack ||
-        _stack.isEmpty) return currentStep;
+        _stack.isEmpty) {
+      return currentStep;
+    }
 
     if (!currentStep.exceptFromStack) {
       if (_stack.length <= 1) return currentStep;
@@ -289,10 +291,11 @@ class AtomEngine<T extends AtomContext> {
     if (_stepController.isLoading || _isDisposed) return;
 
     final scenarios = _context.scenarios;
-    late AtomScenario currentScenario;
+    final AtomScenario currentScenario;
     if (scenario != null) {
-      if (!scenarios.contains(scenario))
+      if (!scenarios.contains(scenario)) {
         throw ArgumentError('Scenario $scenario does not belong to this engine');
+      }
 
       currentScenario = scenario;
     } else {
