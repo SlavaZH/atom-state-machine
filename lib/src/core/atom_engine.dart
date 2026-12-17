@@ -144,6 +144,19 @@ class AtomEngine<T extends AtomContext> {
     return _drawStep(step);
   }
 
+  /// Переходит на шаг [step] и сразу запускает его выполнение с данными [data].
+  Future<void> goToAndHandle(AtomStep step, {Object? data}) async {
+    if (_stepController.isLoading || _isDisposed) return;
+
+    _setCurrentStep(step);
+
+    await _runStep(
+      data: data,
+      rollbackLocation: _current,
+      rollbackStack: List<AtomStep>.of(_stack),
+    );
+  }
+
   /// Устанавливает шаг [step] как текущий и обновляет стек истории.
   void _setCurrentStep(AtomStep step) {
     final location = _stepIndex[step];
@@ -199,21 +212,6 @@ class AtomEngine<T extends AtomContext> {
       data: data,
       rollbackLocation: _current,
       rollbackStack: List<AtomStep>.of(_stack),
-    );
-  }
-
-  /// Переходит на шаг [step] и сразу запускает его выполнение с данными [data].
-  Future<void> goToAndHandle(AtomStep step, {Object? data}) async {
-    if (_stepController.isLoading || _isDisposed) return;
-
-    final rollbackLocation = _current;
-    final rollbackStack = List<AtomStep>.of(_stack);
-    _setCurrentStep(step);
-
-    await _runStep(
-      data: data,
-      rollbackLocation: rollbackLocation,
-      rollbackStack: rollbackStack,
     );
   }
 
