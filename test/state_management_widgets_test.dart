@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:atom_state_machine/atom_state_machine.dart';
 
 
-base class TestStep extends AtomStep<TestContext, String> {
+base class TestStep extends AtomStep<TestContext> {
   final String id;
   final Future<AtomStep?> Function(TestContext ctx, String? data)? onExecute;
   final Future<AtomStep?> Function(
@@ -25,14 +25,15 @@ base class TestStep extends AtomStep<TestContext, String> {
   @override
   Future<AtomStep?> execute({
     required TestContext ctx,
-    String? data,
+    Object? data,
     required AtomSession session,
   }) {
+    final payload = data as String?;
     if (onExecuteWithSession != null) {
-      return onExecuteWithSession!(ctx, data, session);
+      return onExecuteWithSession!(ctx, payload, session);
     }
     if (onExecute != null) {
-      return onExecute!(ctx, data);
+      return onExecute!(ctx, payload);
     }
     return Future.value(null);
   }
@@ -43,7 +44,7 @@ base class TestStep extends AtomStep<TestContext, String> {
 
 final class TestScenario implements AtomScenario<TestContext> {
   @override
-  final List<AtomStep<TestContext, Object?>> steps;
+  final List<AtomStep<TestContext>> steps;
 
   const TestScenario(this.steps);
 }
@@ -79,14 +80,14 @@ base class TestContext extends AtomContext {
   }
 }
 
-base class SecondaryStep extends AtomStep<SecondaryContext, Object?> {
+base class SecondaryStep extends AtomStep<SecondaryContext> {
   final String id;
   const SecondaryStep(this.id, {super.exceptFromStack = false});
 }
 
 final class SecondaryScenario implements AtomScenario<SecondaryContext> {
   @override
-  final List<AtomStep<SecondaryContext, Object?>> steps;
+  final List<AtomStep<SecondaryContext>> steps;
 
   const SecondaryScenario(this.steps);
 }

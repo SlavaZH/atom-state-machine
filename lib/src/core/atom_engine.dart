@@ -133,7 +133,8 @@ class AtomEngine<T extends AtomContext> {
   /// Переходит на шаг [step] без промежуточной отрисовки и сразу запускает его выполнение с данными [data].
   ///
   /// При ошибке или вызове [cancel] автомат остается на шаге [step] со снятым `isLoading`.
-  Future<void> goToAndHandle(AtomStep step, {Object? data}) async {
+  /// Выбрасывает [ArgumentError], если [step] не принадлежит ни одному сценарию.
+  Future<void> goToAndHandle(AtomStep<T> step, {Object? data}) async {
     if (_stepController.isLoading || _isDisposed) return;
 
     _setCurrentStep(step);

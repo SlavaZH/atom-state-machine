@@ -4,7 +4,7 @@ import 'context.dart';
 /// Базовый контракт шага внутри State Machine.
 ///
 /// Каждый шаг представляет собой состояние автомата и содержит бизнес-логику в методе [execute].
-abstract base class AtomStep<T extends AtomContext, V> {
+abstract base class AtomStep<T extends AtomContext> {
   /// Указывает, нужно ли исключать шаг из исторического стека навигации.
   ///
   /// По умолчанию `false` (шаг сохраняется в стеке истории).
@@ -40,7 +40,7 @@ abstract base class AtomStep<T extends AtomContext, V> {
   /// либо `null` для автоматического перехода к следующему шагу сценария по порядку.
   Future<AtomStep?> execute({
     required T ctx,
-    V? data,
+    Object? data,
     required AtomSession session,
   }) =>
       Future.value(null);

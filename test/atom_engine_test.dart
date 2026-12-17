@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:atom_state_machine/atom_state_machine.dart';
 
-base class PassiveStep extends AtomStep<TestContext, Object?> {
+base class PassiveStep extends AtomStep<TestContext> {
   final String id;
 
   const PassiveStep(
@@ -19,7 +19,7 @@ base class PassiveStep extends AtomStep<TestContext, Object?> {
   String toString() => 'PassiveStep($id)';
 }
 
-base class ActionStep extends AtomStep<TestContext, String> {
+base class ActionStep extends AtomStep<TestContext> {
   final String id;
   final Future<AtomStep?> Function(TestContext ctx, String? data)? onExecute;
   final Future<AtomStep?> Function(
@@ -40,26 +40,27 @@ base class ActionStep extends AtomStep<TestContext, String> {
   @override
   Future<AtomStep?> execute({
     required TestContext ctx,
-    String? data,
+    Object? data,
     required AtomSession session,
   }) {
+    final payload = data as String?;
     if (onExecuteWithSession != null) {
-      return onExecuteWithSession!(ctx, data, session);
+      return onExecuteWithSession!(ctx, payload, session);
     }
-    return onExecute!(ctx, data);
+    return onExecute!(ctx, payload);
   }
 
   @override
   String toString() => 'ActionStep($id)';
 }
 
-base class UnlistedStep extends AtomStep<TestContext, Object?> {
+base class UnlistedStep extends AtomStep<TestContext> {
   const UnlistedStep();
 }
 
 final class TestScenario implements AtomScenario<TestContext> {
   @override
-  final List<AtomStep<TestContext, Object?>> steps;
+  final List<AtomStep<TestContext>> steps;
 
   const TestScenario(this.steps);
 }
@@ -858,6 +859,33 @@ void main() {
         );
         expect(m.engine.currentStep, equals(s1a));
         expect(m.engine.stepController.isLoading, isFalse);
+      });
+
+      test('TypeError thrown inside execute body is forwarded to observer and onError', () async {
+        final parsingStep = ActionStep(
+          'parse',
+          onExecute: (ctx, data) async {
+            final dynamic raw = 42;
+            final _ = raw as String; // simulates JSON parsing TypeError
+            return null;
+          },
+        );
+        final observer = _RecordingAtomObserver();
+        final ctx = TestContext([TestScenario([parsingStep, s1b])]);
+        final engine = AtomEngine<TestContext>(ctx, observer: observer);
+        addTearDown(() {
+          engine.dispose();
+          ctx.dispose();
+        });
+
+        await engine.handle(data: 'valid');
+
+        expect(engine.isLoading, isFalse);
+        expect(engine.currentStep, equals(parsingStep));
+        expect(observer.errors.length, equals(1));
+        expect(observer.errors.first.$3, isA<TypeError>());
+        expect(ctx.errors.length, equals(1));
+        expect(ctx.errors.first.$1, isA<TypeError>());
       });
     });
 
