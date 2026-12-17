@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:atom_state_machine/atom_state_machine.dart';
 
-base class PassiveStep extends AtomStep<TestContext> {
+base class PassiveStep extends AtomStep<TestContext, Object?> {
   final String id;
 
   const PassiveStep(
@@ -19,7 +19,7 @@ base class PassiveStep extends AtomStep<TestContext> {
   String toString() => 'PassiveStep($id)';
 }
 
-base class ActionStep extends AtomStep<TestContext> {
+base class ActionStep extends AtomStep<TestContext, String> {
   final String id;
   final Future<AtomStep?> Function(TestContext ctx, String? data)? onExecute;
   final Future<AtomStep?> Function(
@@ -40,27 +40,26 @@ base class ActionStep extends AtomStep<TestContext> {
   @override
   Future<AtomStep?> execute({
     required TestContext ctx,
-    Object? data,
+    String? data,
     required AtomSession session,
   }) {
-    final payload = data as String?;
     if (onExecuteWithSession != null) {
-      return onExecuteWithSession!(ctx, payload, session);
+      return onExecuteWithSession!(ctx, data, session);
     }
-    return onExecute!(ctx, payload);
+    return onExecute!(ctx, data);
   }
 
   @override
   String toString() => 'ActionStep($id)';
 }
 
-base class UnlistedStep extends AtomStep<TestContext> {
+base class UnlistedStep extends AtomStep<TestContext, Object?> {
   const UnlistedStep();
 }
 
 final class TestScenario implements AtomScenario<TestContext> {
   @override
-  final List<AtomStep<TestContext>> steps;
+  final List<AtomStep<TestContext, Object?>> steps;
 
   const TestScenario(this.steps);
 }

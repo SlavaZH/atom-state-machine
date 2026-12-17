@@ -14,8 +14,8 @@
   Ядро движка полностью отделено от виджетов Flutter UI. Виджеты Flutter являются декларативной визуализацией текущего шага (`AtomStep`) и статуса загрузки (`isLoading`).
 * **Моделирование сценариев (`AtomScenario<T>`):**  
   Поддержка одного или нескольких сценариев (`List<AtomScenario<T>>`) в рамках единого контекста процесса (`AtomContext`).
-* **Исполнительные шаги (`AtomStep<T>`)**:  
-  Шаги, содержащие асинхронную бизнес-логику через метод `Future<AtomStep?> execute({required T ctx, Object? data, required AtomSession session})`.
+* **Исполнительные шаги (`AtomStep<T, V>`)**:  
+  Шаги, содержащие асинхронную бизнес-логику через метод `Future<AtomStep?> execute({required T ctx, V? data, required AtomSession session})`.
 * **Изоляция сессии и безопасные поля (`AtomSession`, `AtomField`, `AtomLateField`)**:  
   Защита данных контекста и одноразовых событий от запоздалых записей из отмененных или устаревших запусков шага.
 * **Управление состоянием загрузки (`isLoading`)**:  
@@ -31,12 +31,12 @@
 
 # 🧩 Архитектурные компоненты
 
-### 1. `AtomStep<T extends AtomContext>` (Базовый шаг)
+### 1. `AtomStep<T extends AtomContext, V>` (Базовый шаг)
 Абстрактный базовый класс для всех шагов автомата.
 * `exceptFromStack` — исключать ли шаг из исторического стека навигации (по умолчанию `false`).
 * `allowBack` — разрешен ли переход назад с данного шага (по умолчанию `true`).
 * `resetStack` — очищать ли стек истории при переходе на данный шаг (по умолчанию `false`). Используется для «точек невозврата», делая шаг новой стартовой точкой (`isStartPoint == true`). Нельзя комбинировать с `exceptFromStack = true`.
-* `Future<AtomStep?> execute({required T ctx, Object? data, required AtomSession session})` — метод выполнения бизнес-логики шага. Возвращает следующий шаг `AtomStep` для перехода или `null` для автоматического перехода к следующему шагу сценария. Параметр `session` позволяет защитить запись в поля контекста и отправку событий после отмены (`cancel()`).
+* `Future<AtomStep?> execute({required T ctx, V? data, required AtomSession session})` — метод выполнения бизнес-логики шага. Возвращает следующий шаг `AtomStep` для перехода или `null` для автоматического перехода к следующему шагу сценария. Параметр `session` позволяет защитить запись в поля контекста и отправку событий после отмены (`cancel()`).
 
 ### 2. `AtomContext` (Контекст процесса)
 Единый источник правды процесса. Хранит данные, зависимости и предоставляемый функционал:
@@ -48,7 +48,7 @@
 
 ### 3. `AtomScenario<T extends AtomContext>` (Сценарий)
 Последовательность шагов процесса:
-* `steps` — список шагов (`List<AtomStep<T>>`), входящих в сценарий. Должен возвращать одни и те же экземпляры шагов (`final` / `late final` / `const`), а не создавать их заново через `=> [...]`.
+* `steps` — список шагов (`List<AtomStep<T, Object?>>`), входящих в сценарий. Должен возвращать одни и те же экземпляры шагов (`final` / `late final` / `const`), а не создавать их заново через `=> [...]`.
 
 > ⚠️ **Уникальность экземпляров шагов:** один и тот же экземпляр `AtomStep` не может встречаться дважды (внутри одного сценария или в разных) — иначе невозможно однозначно определить следующий шаг для `return null`. Из-за канонизации Dart два `const ConfirmStep()` в разных сценариях — это один объект, что вызовет `ArgumentError` при инициализации `AtomEngine` (и в debug, и в release).
 >
@@ -72,7 +72,7 @@
 Движок автомата. Управляет:
 * `handle({Object? data})` — выполнение асинхронной логики текущего шага `currentStep.execute()`.
 * `goTo(AtomStep step)` — переход на указанный шаг без запуска логики `execute()`.
-* `goToAndHandle(AtomStep<T> step, {Object? data})` — переход на шаг без промежуточной отрисовки с немедленным запуском `handle()` (при ошибке или отмене автомат остаётся на этом шаге).
+* `goToAndHandle(AtomStep step, {Object? data})` — переход на шаг без промежуточной отрисовки с немедленным запуском `handle()` (при ошибке или отмене автомат остаётся на этом шаге).
 * `prevStackStep()` — переход на предыдущий шаг из истории стека.
 * `resetFlow({AtomScenario? scenario})` — сброс автомата к началу текущего или указанного сценария.
 * `resetStack()` — очистка стека истории.
@@ -101,17 +101,16 @@ final class OrderContext extends AtomContext {
   ...
 }
 
-final class CreateOrderStep extends AtomStep<OrderContext> {
+final class CreateOrderStep extends AtomStep<OrderContext, String> {
   const CreateOrderStep();
 
   @override
   Future<AtomStep?> execute({
     required OrderContext ctx,
-    Object? data,
+    String? data,
     required AtomSession session,
   }) async {
-    final address = data as String;
-    final created = await ctx.repo.createOrder(address);
+    final created = await ctx.repo.createOrder(data!);
 
     // Если во время await вызвали engine.cancel() или dispose(),
     // запись в поля и отправка события будут безопасно проигнорированы.
@@ -120,7 +119,7 @@ final class CreateOrderStep extends AtomStep<OrderContext> {
 
     // Или группой через session.commit(...):
     session.commit(() {
-      ctx.address.set(address);
+      ctx.address.set(data);
     });
 
     return null;

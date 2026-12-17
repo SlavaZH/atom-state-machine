@@ -9,5 +9,5 @@ abstract interface class AtomScenario<T extends AtomContext> {
   /// Геттер должен возвращать **одни и те же экземпляры** шагов (храните список
   /// в `final` / `late final` поле или `const`), а не создавать новые объекты через `=> [...]`
   /// при каждом обращении — движок индексирует и сопоставляет шаги по ссылке.
-  List<AtomStep<T>> get steps;
+  List<AtomStep<T, Object?>> get steps;
 }
