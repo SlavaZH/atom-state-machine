@@ -22,14 +22,19 @@ abstract base class AtomStep<T extends AtomContext, V> {
   final bool resetStack;
 
   /// Создает экземпляр шага [AtomStep].
-  const AtomStep({
+  ///
+  /// Выбрасывает [ArgumentError], если одновременно заданы [exceptFromStack] и [resetStack].
+  AtomStep({
     this.exceptFromStack = false,
     this.allowBack = true,
     this.resetStack = false,
-  }) : assert(
-          !(exceptFromStack && resetStack),
-          'AtomStep cannot have both exceptFromStack and resetStack set to true',
-        );
+  }) {
+    if (exceptFromStack && resetStack) {
+      throw ArgumentError(
+        'AtomStep cannot have both exceptFromStack and resetStack set to true',
+      );
+    }
+  }
 
   /// Выполняет бизнес-логику шага.
   ///

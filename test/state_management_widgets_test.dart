@@ -14,7 +14,7 @@ base class TestStep extends AtomStep<TestContext, String> {
     AtomSession session,
   )? onExecuteWithSession;
 
-  const TestStep(
+  TestStep(
       this.id, {
         this.onExecute,
         this.onExecuteWithSession,
@@ -45,7 +45,7 @@ final class TestScenario implements AtomScenario<TestContext> {
   @override
   final List<AtomStep<TestContext, Object?>> steps;
 
-  const TestScenario(this.steps);
+  TestScenario(this.steps);
 }
 
 final class TestEvent implements AtomEvent {
@@ -81,14 +81,14 @@ base class TestContext extends AtomContext {
 
 base class SecondaryStep extends AtomStep<SecondaryContext, Object?> {
   final String id;
-  const SecondaryStep(this.id, {super.exceptFromStack = false});
+  SecondaryStep(this.id, {super.exceptFromStack = false});
 }
 
 final class SecondaryScenario implements AtomScenario<SecondaryContext> {
   @override
   final List<AtomStep<SecondaryContext, Object?>> steps;
 
-  const SecondaryScenario(this.steps);
+  SecondaryScenario(this.steps);
 }
 
 base class SecondaryContext extends AtomContext {
@@ -148,8 +148,8 @@ class _AutoHandleHostState extends State<_AutoHandleHost> {
 void main() {
   group('AtomScope', () {
     testWidgets('creates context once and provides context and engine down the tree', (tester) async {
-      const stepA = TestStep('A');
-      const stepB = TestStep('B');
+      final stepA = TestStep('A');
+      final stepB = TestStep('B');
       var createCalls = 0;
       late TestContext createdCtx;
       late TestContext retrievedCtx;
@@ -165,7 +165,7 @@ void main() {
               return AtomScope<TestContext>(
                 create: (_) {
                   createCalls++;
-                  createdCtx = TestContext([const TestScenario([stepA, stepB])]);
+                  createdCtx = TestContext([TestScenario([stepA, stepB])]);
                   return createdCtx;
                 },
                 child: Builder(
@@ -197,11 +197,11 @@ void main() {
     });
 
     testWidgets('forwards collapseStack and uses AtomContext.initialScenario', (tester) async {
-      const stepA = TestStep('A');
-      const stepB = TestStep('B');
-      const stepC = TestStep('C');
-      const scenario1 = TestScenario([stepA, stepB]);
-      const scenario2 = TestScenario([stepC]);
+      final stepA = TestStep('A');
+      final stepB = TestStep('B');
+      final stepC = TestStep('C');
+      final scenario1 = TestScenario([stepA, stepB]);
+      final scenario2 = TestScenario([stepC]);
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
@@ -231,8 +231,8 @@ void main() {
     });
 
     testWidgets('supports nested AtomScope of different context types', (tester) async {
-      const outerStep = TestStep('Outer');
-      const innerStep = SecondaryStep('Inner');
+      final outerStep = TestStep('Outer');
+      final innerStep = SecondaryStep('Inner');
 
       late TestContext outerCtx;
       late AtomEngine<TestContext> outerEngine;
@@ -242,9 +242,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([outerStep])]),
+            create: (_) => TestContext([TestScenario([outerStep])]),
             child: AtomScope<SecondaryContext>(
-              create: (_) => SecondaryContext([const SecondaryScenario([innerStep])]),
+              create: (_) => SecondaryContext([SecondaryScenario([innerStep])]),
               child: Builder(
                 builder: (ctx) {
                   outerCtx = AtomScope.contextOf<TestContext>(ctx);
@@ -273,7 +273,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([TestStep('A')])]),
+            create: (_) => TestContext([TestScenario([TestStep('A')])]),
             child: Builder(
               builder: (ctx) {
                 try {
@@ -298,7 +298,7 @@ void main() {
     });
 
     testWidgets('disposes engine and context on unmount', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late TestContext ctxRef;
       late AtomEngine<TestContext> engineRef;
 
@@ -306,7 +306,7 @@ void main() {
         MaterialApp(
           home: AtomScope<TestContext>(
             create: (_) {
-              ctxRef = TestContext([const TestScenario([stepA])]);
+              ctxRef = TestContext([TestScenario([stepA])]);
               return ctxRef;
             },
             child: Builder(
@@ -327,8 +327,8 @@ void main() {
     });
 
     testWidgets('recreates context and engine when Key changes', (tester) async {
-      const stepA = TestStep('A');
-      const stepB = TestStep('B');
+      final stepA = TestStep('A');
+      final stepB = TestStep('B');
       final createdContexts = <TestContext>[];
       late AtomEngine<TestContext> currentEngine;
 
@@ -336,7 +336,7 @@ void main() {
         home: AtomScope<TestContext>(
           key: ValueKey(keyValue),
           create: (_) {
-            final c = TestContext([const TestScenario([stepA, stepB])]);
+            final c = TestContext([TestScenario([stepA, stepB])]);
             createdContexts.add(c);
             return c;
           },
@@ -361,7 +361,7 @@ void main() {
     });
 
     testWidgets('onCreated runs once after first frame with created ctx and engine', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       TestContext? createdCtx;
       var calls = 0;
       TestContext? cbCtx;
@@ -370,7 +370,7 @@ void main() {
 
       Widget buildTree() => MaterialApp(
             home: AtomScope<TestContext>(
-              create: (_) => createdCtx = TestContext([const TestScenario([stepA])]),
+              create: (_) => createdCtx = TestContext([TestScenario([stepA])]),
               onCreated: (ctx, engine) {
                 calls++;
                 cbCtx = ctx;
@@ -399,7 +399,7 @@ void main() {
     testWidgets('onCreated can start process with engine.handle() without build-phase errors', (tester) async {
       final completer = Completer<AtomStep?>();
       final slowStep = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
       final seen = <String>[];
 
       await tester.pumpWidget(
@@ -428,7 +428,7 @@ void main() {
     });
 
     testWidgets('onCreated fires only after the first frame, not during initState/build', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       final order = <String>[];
 
       await tester.pumpWidget(
@@ -436,7 +436,7 @@ void main() {
           home: AtomScope<TestContext>(
             create: (_) {
               order.add('create');
-              return TestContext([const TestScenario([stepA])]);
+              return TestContext([TestScenario([stepA])]);
             },
             onCreated: (_, __) => order.add('onCreated'),
             child: Builder(
@@ -453,7 +453,7 @@ void main() {
     });
 
     testWidgets('create may use dependOnInheritedWidget (Theme.of) and is called once', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       var createCalls = 0;
       Color? seenColor;
       late TestContext ctxRef;
@@ -464,7 +464,7 @@ void main() {
               create: (c) {
                 createCalls++;
                 seenColor = Theme.of(c).colorScheme.primary;
-                return ctxRef = TestContext([const TestScenario([stepA])]);
+                return ctxRef = TestContext([TestScenario([stepA])]);
               },
               child: const SizedBox.shrink(),
             ),
@@ -499,13 +499,13 @@ void main() {
     });
 
     testWidgets('onCreated is optional and does not affect other behavior', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: Builder(
               builder: (c) {
                 engine = AtomScope.engineOf<TestContext>(c);
@@ -522,7 +522,7 @@ void main() {
     testWidgets('unmounting during active handle completes safely without errors', (tester) async {
       final completer = Completer<AtomStep?>();
       final slowStep = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
@@ -555,7 +555,7 @@ void main() {
     testWidgets('renders current step and reflects isLoading during async handle', (tester) async {
       final completer = Completer<AtomStep?>();
       final stepA = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
@@ -618,14 +618,14 @@ void main() {
     });
 
     testWidgets('does not rebuild on redundant goTo(currentStep) or blocked prevStackStep', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       var buildCount = 0;
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: StepBuilder<TestContext>(
               builder: (ctx, step, isLoading) {
                 engine = AtomScope.engineOf<TestContext>(ctx);
@@ -647,14 +647,14 @@ void main() {
     });
 
     testWidgets('rebuilds when resetStack changes isStartPoint', (tester) async {
-      const stepA = TestStep('A');
-      const stepB = TestStep('B');
+      final stepA = TestStep('A');
+      final stepB = TestStep('B');
       late AtomEngine<TestContext> engine;
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA, stepB])]),
+            create: (_) => TestContext([TestScenario([stepA, stepB])]),
             child: StepBuilder<TestContext>(
               builder: (ctx, step, isLoading) {
                 engine = AtomScope.engineOf<TestContext>(ctx);
@@ -678,7 +678,7 @@ void main() {
 
     testWidgets('updates UI cleanly when goToAndHandle is cancelled via engine.cancel()', (tester) async {
       final completer = Completer<AtomStep?>();
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       final stepB = TestStep('B', onExecute: (_, __) => completer.future);
       late AtomEngine<TestContext> engine;
 
@@ -727,7 +727,7 @@ void main() {
       final label = AtomField<String>('initial');
       final receivedEvents = <String>[];
 
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       final stepB = TestStep(
         'B',
         onExecuteWithSession: (ctx, data, session) async {
@@ -785,7 +785,7 @@ void main() {
       var shouldFail = true;
       late Completer<AtomStep?> completer;
       final stepA = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
       final received = <(AtomStep, bool)>[];
       late AtomEngine<TestContext> engine;
 
@@ -850,7 +850,7 @@ void main() {
     testWidgets('does not double-fire on initial frame when parent post-frame triggers handle first', (tester) async {
       final completer = Completer<AtomStep?>();
       final stepA = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
       final received = <(AtomStep, bool)>[];
 
       await tester.pumpWidget(
@@ -881,12 +881,12 @@ void main() {
     });
 
     testWidgets('supports navigation inside initial post-frame listener without build error', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: StepListener<TestContext>(
               listener: (ctx, step, isLoading) {
                 Navigator.of(ctx).push(
@@ -904,12 +904,12 @@ void main() {
     });
 
     testWidgets('handles null listener cleanly', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: const StepListener<TestContext>(
               listener: null,
               child: Text('NullStepListener'),
@@ -923,8 +923,8 @@ void main() {
     });
 
     testWidgets('unsubscribes cleanly on dispose', (tester) async {
-      const stepA = TestStep('A');
-      const stepB = TestStep('B');
+      final stepA = TestStep('A');
+      final stepB = TestStep('B');
       final receivedSteps = <(AtomStep, bool)>[];
       var showListener = true;
       late StateSetter setHostState;
@@ -933,7 +933,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA, stepB])]),
+            create: (_) => TestContext([TestScenario([stepA, stepB])]),
             child: StatefulBuilder(
               builder: (ctx, setState) {
                 setHostState = setState;
@@ -963,7 +963,7 @@ void main() {
 
   group('EventListener', () {
     testWidgets('receives events and does not replay previous events to new listeners', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late TestContext machineCtx;
       final firstEvents = <String>[];
       final secondEvents = <String>[];
@@ -974,7 +974,7 @@ void main() {
         MaterialApp(
           home: AtomScope<TestContext>(
             create: (_) {
-              machineCtx = TestContext([const TestScenario([stepA])]);
+              machineCtx = TestContext([TestScenario([stepA])]);
               return machineCtx;
             },
             child: StatefulBuilder(
@@ -1014,7 +1014,7 @@ void main() {
     });
 
     testWidgets('re-entrant send inside one EventListener delivers FIFO to all EventListeners', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late TestContext machineCtx;
       final firstEvents = <String>[];
       final secondEvents = <String>[];
@@ -1023,7 +1023,7 @@ void main() {
         MaterialApp(
           home: AtomScope<TestContext>(
             create: (_) {
-              machineCtx = TestContext([const TestScenario([stepA])]);
+              machineCtx = TestContext([TestScenario([stepA])]);
               return machineCtx;
             },
             child: Column(
@@ -1056,14 +1056,14 @@ void main() {
     });
 
     testWidgets('handles null listener cleanly', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late TestContext machineCtx;
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
             create: (_) {
-              machineCtx = TestContext([const TestScenario([stepA])]);
+              machineCtx = TestContext([TestScenario([stepA])]);
               return machineCtx;
             },
             child: const EventListener<TestContext>(
@@ -1080,7 +1080,7 @@ void main() {
     });
 
     testWidgets('unsubscribes cleanly on dispose', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       late TestContext machineCtx;
       final receivedEvents = <String>[];
       var showListener = true;
@@ -1090,7 +1090,7 @@ void main() {
         MaterialApp(
           home: AtomScope<TestContext>(
             create: (_) {
-              machineCtx = TestContext([const TestScenario([stepA])]);
+              machineCtx = TestContext([TestScenario([stepA])]);
               return machineCtx;
             },
             child: StatefulBuilder(
@@ -1121,8 +1121,8 @@ void main() {
     });
 
     testWidgets('EventListener receives event from execute after transition with isLoading=false and can navigate', (tester) async {
-      const stepB = TestStep('B');
-      const stepC = TestStep('C');
+      final stepB = TestStep('B');
+      final stepC = TestStep('C');
       final stepA = TestStep(
         'A',
         onExecuteWithSession: (ctx, data, session) async {
@@ -1171,7 +1171,7 @@ void main() {
     testWidgets('coordinates eventListener, stepListener, and builder across error and transitions', (tester) async {
       final completer = Completer<AtomStep?>();
       final stepA = TestStep('A', onExecute: (_, __) => completer.future);
-      const stepB = TestStep('B');
+      final stepB = TestStep('B');
 
       final events = <AtomEvent>[];
       final listenerCalls = <(AtomStep, bool)>[];
@@ -1228,12 +1228,12 @@ void main() {
     });
 
     testWidgets('works with builder only when listeners are omitted', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: AtomConsumer<TestContext>(
               builder: (_, step, isLoading) => Text('OnlyBuilder:${(step as TestStep).id}:$isLoading'),
             ),
@@ -1245,14 +1245,14 @@ void main() {
     });
 
     testWidgets('preserves child widget State when listeners toggle between null and non-null', (tester) async {
-      const stepA = TestStep('A');
+      final stepA = TestStep('A');
       var attachListeners = false;
       late StateSetter setHostState;
 
       await tester.pumpWidget(
         MaterialApp(
           home: AtomScope<TestContext>(
-            create: (_) => TestContext([const TestScenario([stepA])]),
+            create: (_) => TestContext([TestScenario([stepA])]),
             child: StatefulBuilder(
               builder: (ctx, setState) {
                 setHostState = setState;

@@ -8,7 +8,7 @@ import 'package:atom_state_machine/atom_state_machine.dart';
 base class PassiveStep extends AtomStep<TestContext, Object?> {
   final String id;
 
-  const PassiveStep(
+  PassiveStep(
     this.id, {
     super.exceptFromStack = false,
     super.allowBack = true,
@@ -28,7 +28,7 @@ base class ActionStep extends AtomStep<TestContext, String> {
     AtomSession session,
   )? onExecuteWithSession;
 
-  const ActionStep(
+  ActionStep(
     this.id, {
     this.onExecute,
     this.onExecuteWithSession,
@@ -54,14 +54,14 @@ base class ActionStep extends AtomStep<TestContext, String> {
 }
 
 base class UnlistedStep extends AtomStep<TestContext, Object?> {
-  const UnlistedStep();
+  UnlistedStep();
 }
 
 final class TestScenario implements AtomScenario<TestContext> {
   @override
   final List<AtomStep<TestContext, Object?>> steps;
 
-  const TestScenario(this.steps);
+  TestScenario(this.steps);
 }
 
 final class TestEvent implements AtomEvent {
@@ -117,18 +117,18 @@ base class TestContext extends AtomContext {
 }
 
 void main() {
-  const s1a = PassiveStep('1A');
-  const s1b = PassiveStep('1B');
-  const s1c = PassiveStep('1C');
-  const s2a = PassiveStep('2A');
-  const s2b = PassiveStep('2B');
+  final s1a = PassiveStep('1A');
+  final s1b = PassiveStep('1B');
+  final s1c = PassiveStep('1C');
+  final s2a = PassiveStep('2A');
+  final s2b = PassiveStep('2B');
 
   group('AtomEngine', () {
     group('Initialization', () {
       test('starts on first step of default initialScenario', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
-          const TestScenario([s2a, s2b]),
+          TestScenario([s1a, s1b, s1c]),
+          TestScenario([s2a, s2b]),
         ]);
 
         expect(m.engine.currentStep, equals(s1a));
@@ -139,8 +139,8 @@ void main() {
       });
 
       test('starts on first step of overridden AtomContext.initialScenario', () {
-        const scenario1 = TestScenario([s1a, s1b]);
-        const scenario2 = TestScenario([s2a, s2b]);
+        final scenario1 = TestScenario([s1a, s1b]);
+        final scenario2 = TestScenario([s2a, s2b]);
 
         final m = createMachine(
           [scenario1, scenario2],
@@ -152,8 +152,8 @@ void main() {
       });
 
       test('explicit scenario parameter overrides AtomContext.initialScenario', () {
-        const scenario1 = TestScenario([s1a, s1b]);
-        const scenario2 = TestScenario([s2a, s2b]);
+        final scenario1 = TestScenario([s1a, s1b]);
+        final scenario2 = TestScenario([s2a, s2b]);
 
         final m = createMachine(
           [scenario1, scenario2],
@@ -173,21 +173,21 @@ void main() {
       });
 
       test('throws ArgumentError when any scenario has empty steps', () {
-        final firstEmptyCtx = TestContext([const TestScenario([])]);
+        final firstEmptyCtx = TestContext([TestScenario([])]);
         addTearDown(firstEmptyCtx.dispose);
         expect(() => AtomEngine(firstEmptyCtx), throwsArgumentError);
 
         final secondEmptyCtx = TestContext([
-          const TestScenario([s1a]),
-          const TestScenario([]),
+          TestScenario([s1a]),
+          TestScenario([]),
         ]);
         addTearDown(secondEmptyCtx.dispose);
         expect(() => AtomEngine(secondEmptyCtx), throwsArgumentError);
       });
 
       test('throws ArgumentError when initial scenario is not in scenarios', () {
-        const externalScenario = TestScenario([s2a]);
-        final ctx = TestContext([const TestScenario([s1a])]);
+        final externalScenario = TestScenario([s2a]);
+        final ctx = TestContext([TestScenario([s1a])]);
         addTearDown(ctx.dispose);
 
         expect(
@@ -196,7 +196,7 @@ void main() {
         );
 
         final badDefaultCtx = TestContext(
-          [const TestScenario([s1a])],
+          [TestScenario([s1a])],
           initialScenario: externalScenario,
         );
         addTearDown(badDefaultCtx.dispose);
@@ -205,24 +205,48 @@ void main() {
 
       test('throws ArgumentError on duplicate steps within or across scenarios', () {
         final dupSameScenarioCtx = TestContext([
-          const TestScenario([s1a, s1b, s1a]),
+          TestScenario([s1a, s1b, s1a]),
         ]);
         addTearDown(dupSameScenarioCtx.dispose);
         expect(() => AtomEngine(dupSameScenarioCtx), throwsArgumentError);
 
         final dupAcrossScenariosCtx = TestContext([
-          const TestScenario([s1a, s1b]),
-          const TestScenario([s2a, s1b]),
+          TestScenario([s1a, s1b]),
+          TestScenario([s2a, s1b]),
         ]);
         addTearDown(dupAcrossScenariosCtx.dispose);
         expect(() => AtomEngine(dupAcrossScenariosCtx), throwsArgumentError);
+      });
+
+      test('allows reusing the same AtomStep class via separate instances within and across scenarios', () async {
+        final confirm1 = PassiveStep('confirm');
+        final confirm2 = PassiveStep('confirm');
+        final confirm3 = PassiveStep('confirm');
+
+        final m = createMachine([
+          TestScenario([s1a, confirm1, s1b, confirm2, s1c]),
+          TestScenario([s2a, confirm3, s2b]),
+        ]);
+
+        await m.engine.handle();
+        expect(m.engine.currentStep, same(confirm1));
+        await m.engine.handle();
+        expect(m.engine.currentStep, same(s1b));
+        await m.engine.handle();
+        expect(m.engine.currentStep, same(confirm2));
+        await m.engine.handle();
+        expect(m.engine.currentStep, same(s1c));
+
+        m.engine.goTo(confirm3);
+        await m.engine.handle();
+        expect(m.engine.currentStep, same(s2b));
       });
     });
 
     group('goTo & flow navigation', () {
       test('goTo navigates within current scenario and updates flow index', () async {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
+          TestScenario([s1a, s1b, s1c]),
         ]);
 
         final result = m.engine.goTo(s1b);
@@ -237,8 +261,8 @@ void main() {
 
       test('goTo switches scenario and updates flow index for subsequent handle', () async {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
-          const TestScenario([s2a, s2b]),
+          TestScenario([s1a, s1b]),
+          TestScenario([s2a, s2b]),
         ]);
 
         m.engine.goTo(s2a);
@@ -250,11 +274,11 @@ void main() {
 
       test('goTo throws ArgumentError on unlisted step without corrupting state', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
         m.engine.goTo(s1b);
 
-        expect(() => m.engine.goTo(const UnlistedStep()), throwsArgumentError);
+        expect(() => m.engine.goTo(UnlistedStep()), throwsArgumentError);
         expect(m.engine.currentStep, equals(s1b));
         expect(m.engine.isStartPoint, isFalse);
 
@@ -264,7 +288,7 @@ void main() {
 
       test('goTo same step does not duplicate in stack and does not emit redundant notification', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
 
         m.engine.goTo(s1b);
@@ -282,7 +306,7 @@ void main() {
 
       test('handle advances along scenario and clamps at last step', () async {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
+          TestScenario([s1a, s1b, s1c]),
         ]);
 
         await m.engine.handle();
@@ -300,8 +324,8 @@ void main() {
     group('Stack navigation, isStartPoint, resetStack, collapseStack & cap', () {
       test('prevStackStep unwinds history in LIFO order and restores exact scenario flow', () async {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
-          const TestScenario([s2a, s2b]),
+          TestScenario([s1a, s1b, s1c]),
+          TestScenario([s2a, s2b]),
         ]);
 
         m.engine.goTo(s1b);
@@ -325,7 +349,7 @@ void main() {
 
       test('prevStackStep at start point is a no-op with no notification', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
 
         var notifications = 0;
@@ -337,9 +361,9 @@ void main() {
       });
 
       test('steps with exceptFromStack=true are omitted from stack', () {
-        const skipped = PassiveStep('skipped', exceptFromStack: true);
+        final skipped = PassiveStep('skipped', exceptFromStack: true);
         final m = createMachine([
-          const TestScenario([s1a, skipped, s1b]),
+          TestScenario([s1a, skipped, s1b]),
         ]);
 
         m.engine.goTo(skipped);
@@ -360,9 +384,9 @@ void main() {
       });
 
       test('isStartPoint is true when initial step has exceptFromStack=true', () {
-        const startExcluded = PassiveStep('start', exceptFromStack: true);
+        final startExcluded = PassiveStep('start', exceptFromStack: true);
         final m = createMachine([
-          const TestScenario([startExcluded, s1a]),
+          TestScenario([startExcluded, s1a]),
         ]);
 
         var notifications = 0;
@@ -375,9 +399,9 @@ void main() {
       });
 
       test('allowBack=false blocks prevStackStep without notifications', () {
-        const lockedStep = PassiveStep('locked', exceptFromStack: false, allowBack: false);
+        final lockedStep = PassiveStep('locked', exceptFromStack: false, allowBack: false);
         final m = createMachine([
-          const TestScenario([s1a, lockedStep]),
+          TestScenario([s1a, lockedStep]),
         ]);
 
         m.engine.goTo(lockedStep);
@@ -390,9 +414,9 @@ void main() {
       });
 
       test('step with resetStack=true automatically clears history on transition', () {
-        const resetStep = PassiveStep('reset', resetStack: true);
+        final resetStep = PassiveStep('reset', resetStack: true);
         final m = createMachine([
-          const TestScenario([s1a, s1b, resetStep, s1c]),
+          TestScenario([s1a, s1b, resetStep, s1c]),
         ]);
 
         m.engine.goTo(s1b);
@@ -406,15 +430,15 @@ void main() {
         expect(m.engine.currentStep, equals(resetStep));
       });
 
-      test('AtomStep throws AssertionError when both exceptFromStack and resetStack are true', () {
+      test('AtomStep throws ArgumentError when both exceptFromStack and resetStack are true', () {
         expect(
           () => PassiveStep('invalid', exceptFromStack: true, resetStack: true),
-          throwsAssertionError,
+          throwsArgumentError,
         );
       });
 
       test('step with resetStack=true prevents navigating back past checkpoint after subsequent transitions', () async {
-        const checkpoint = PassiveStep('checkpoint', resetStack: true);
+        final checkpoint = PassiveStep('checkpoint', resetStack: true);
         final action = ActionStep(
           'action',
           onExecute: (_, __) async => checkpoint,
@@ -440,10 +464,10 @@ void main() {
       });
 
       test('step with resetStack=true works with collapseStack=true on revisit', () {
-        const checkpoint = PassiveStep('checkpoint', resetStack: true);
+        final checkpoint = PassiveStep('checkpoint', resetStack: true);
         final m = createMachine(
           [
-            const TestScenario([s1a, checkpoint, s1b]),
+            TestScenario([s1a, checkpoint, s1b]),
           ],
           collapseStack: true,
         );
@@ -488,8 +512,8 @@ void main() {
 
       test('resetStack clears history and keeps currentStep when exceptFromStack=false', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
-          const TestScenario([s2a, s2b]),
+          TestScenario([s1a, s1b, s1c]),
+          TestScenario([s2a, s2b]),
         ]);
 
         m.engine.goTo(s1b);
@@ -512,9 +536,9 @@ void main() {
       });
 
       test('resetStack leaves stack empty when currentStep has exceptFromStack=true', () {
-        const excluded = PassiveStep('excluded', exceptFromStack: true);
+        final excluded = PassiveStep('excluded', exceptFromStack: true);
         final m = createMachine([
-          const TestScenario([s1a, excluded, s1b]),
+          TestScenario([s1a, excluded, s1b]),
         ]);
 
         m.engine.goTo(excluded);
@@ -536,7 +560,7 @@ void main() {
 
       test('resetStack notifies stepController listeners only when isStartPoint actually changes', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
 
         var notifications = 0;
@@ -561,7 +585,7 @@ void main() {
 
       test('collapseStack=false keeps full cyclic history up to maxStackLength (500)', () {
         final m = createMachine(
-          [const TestScenario([s1a, s1b])],
+          [TestScenario([s1a, s1b])],
           collapseStack: false,
         );
 
@@ -584,7 +608,7 @@ void main() {
 
       test('collapseStack=true collapses cycles to existing entry', () {
         final m = createMachine(
-          [const TestScenario([s1a, s1b, s1c])],
+          [TestScenario([s1a, s1b, s1c])],
           collapseStack: true,
         );
 
@@ -662,7 +686,7 @@ void main() {
         );
         final m = createMachine([
           TestScenario([execStep, s1a]),
-          const TestScenario([s2a, s2b]),
+          TestScenario([s2a, s2b]),
         ]);
 
         await m.engine.handle();
@@ -767,7 +791,7 @@ void main() {
       test('rethrows ArgumentError when execute returns unlisted step and resets isLoading', () async {
         final badStep = ActionStep(
           'bad',
-          onExecute: (ctx, data) async => const UnlistedStep(),
+          onExecute: (ctx, data) async => UnlistedStep(),
         );
         final m = createMachine([
           TestScenario([badStep, s1b]),
@@ -813,7 +837,7 @@ void main() {
           },
         );
         final scenario1 = TestScenario([s1a, slowStep, s1b]);
-        const scenario2 = TestScenario([s2a, s2b]);
+        final scenario2 = TestScenario([s2a, s2b]);
         final m = createMachine([scenario1, scenario2]);
 
         m.engine.goTo(slowStep);
@@ -854,7 +878,7 @@ void main() {
           },
         );
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
           TestScenario([targetStep, s2b]),
         ]);
 
@@ -874,11 +898,11 @@ void main() {
 
       test('goToAndHandle throws ArgumentError for unlisted step without sticking isLoading', () async {
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
 
         await expectLater(
-          m.engine.goToAndHandle(const UnlistedStep()),
+          m.engine.goToAndHandle(UnlistedStep()),
           throwsArgumentError,
         );
         expect(m.engine.currentStep, equals(s1a));
@@ -963,7 +987,7 @@ void main() {
           },
         );
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
+          TestScenario([s1a, s1b, s1c]),
           TestScenario([targetStep, s2b]),
         ]);
 
@@ -1119,7 +1143,7 @@ void main() {
     group('resetFlow', () {
       test('resets current scenario to first step and clears stack', () {
         final m = createMachine([
-          const TestScenario([s1a, s1b, s1c]),
+          TestScenario([s1a, s1b, s1c]),
         ]);
 
         m.engine.goTo(s1b);
@@ -1132,8 +1156,8 @@ void main() {
       });
 
       test('switches to specified scenario and resets stack', () async {
-        const scenario1 = TestScenario([s1a, s1b]);
-        const scenario2 = TestScenario([s2a, s2b]);
+        final scenario1 = TestScenario([s1a, s1b]);
+        final scenario2 = TestScenario([s2a, s2b]);
         final m = createMachine([scenario1, scenario2]);
 
         m.engine.goTo(s1b);
@@ -1147,9 +1171,9 @@ void main() {
       });
 
       test('throws ArgumentError when resetting to unknown scenario without corrupting stack or step', () {
-        const unknownScenario = TestScenario([s2a]);
+        final unknownScenario = TestScenario([s2a]);
         final m = createMachine([
-          const TestScenario([s1a, s1b]),
+          TestScenario([s1a, s1b]),
         ]);
 
         m.engine.goTo(s1b);
@@ -1167,9 +1191,9 @@ void main() {
 
     group('dispose & lifecycle safety', () {
       test('stepController is a read-only view: send/dispose are not reachable', () {
-        const a = PassiveStep('A');
-        const b = PassiveStep('B');
-        final engine = AtomEngine(TestContext([const TestScenario([a, b])]));
+        final a = PassiveStep('A');
+        final b = PassiveStep('B');
+        final engine = AtomEngine(TestContext([TestScenario([a, b])]));
         final view = engine.stepController;
 
         expect(view, isA<StepStateListenable>());
@@ -1189,7 +1213,7 @@ void main() {
       });
 
       test('dispose is idempotent and does not dispose AtomContext.eventController', () async {
-        final ctx = TestContext([const TestScenario([s1a, s1b])]);
+        final ctx = TestContext([TestScenario([s1a, s1b])]);
         final engine = AtomEngine<TestContext>(ctx);
 
         engine.dispose();
@@ -1219,8 +1243,8 @@ void main() {
       });
 
       test('all public methods are safe no-ops after dispose', () async {
-        const scenario1 = TestScenario([s1a, s1b]);
-        const scenario2 = TestScenario([s2a, s2b]);
+        final scenario1 = TestScenario([s1a, s1b]);
+        final scenario2 = TestScenario([s2a, s2b]);
         final ctx = TestContext([scenario1, scenario2]);
         final engine = AtomEngine<TestContext>(ctx);
         addTearDown(ctx.dispose);

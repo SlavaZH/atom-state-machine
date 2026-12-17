@@ -50,12 +50,12 @@
 Последовательность шагов процесса:
 * `steps` — список шагов (`List<AtomStep<T, Object?>>`), входящих в сценарий. Должен возвращать одни и те же экземпляры шагов (`final` / `late final` / `const`), а не создавать их заново через `=> [...]`.
 
-> ⚠️ **Уникальность экземпляров шагов:** один и тот же экземпляр `AtomStep` не может встречаться дважды (внутри одного сценария или в разных) — иначе невозможно однозначно определить следующий шаг для `return null`. Из-за канонизации Dart два `const ConfirmStep()` в разных сценариях — это один объект, что вызовет `ArgumentError` при инициализации `AtomEngine` (и в debug, и в release).
+> ⚠️ **Уникальность экземпляров шагов:** один и тот же экземпляр `AtomStep` не может встречаться дважды (внутри одного сценария или в разных) — иначе невозможно однозначно определить следующий шаг для `return null` (конструктор `AtomEngine` выбросит `ArgumentError`).
 >
-> Чтобы переиспользовать один класс шага (и один кейс `switch (step)` в UI) в нескольких сценариях, создавайте отдельные **не-`const`** экземпляры (без переопределения `==`) и храните ссылки на них:
+> Конструктор `AtomStep` намеренно **не-`const`**, чтобы исключить случайную канонизацию одинаковых шагов в Dart. Чтобы переиспользовать один класс шага (и один кейс `switch (step)` в UI) в нескольких сценариях или несколько раз в одном, просто создавайте отдельные экземпляры (без переопределения `==`):
 > ```dart
 > class ScenarioA implements AtomScenario<MyContext> {
->   final confirm = ConfirmStep(); // без const
+>   final confirm = ConfirmStep();
 >   @override
 >   late final steps = [StepA(), confirm, DoneAStep()];
 > }
@@ -102,7 +102,7 @@ final class OrderContext extends AtomContext {
 }
 
 final class CreateOrderStep extends AtomStep<OrderContext, String> {
-  const CreateOrderStep();
+  CreateOrderStep();
 
   @override
   Future<AtomStep?> execute({
