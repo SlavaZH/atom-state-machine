@@ -1714,6 +1714,51 @@ void main() {
       expect(engine.isLoading, isFalse);
     });
 
+    test('dispose called inside stepController listener on error skips observer.onError and ctx.onError', () async {
+      final failingStep = ActionStep(
+        'failing',
+        onExecute: (_, __) async => throw Exception('boom'),
+      );
+      final observer = _RecordingAtomObserver();
+      final ctx = TestContext([TestScenario([failingStep, s1b])]);
+      final engine = AtomEngine<TestContext>(ctx, observer: observer);
+      addTearDown(ctx.dispose);
+
+      var sawLoading = false;
+      engine.stepController.addListener(() {
+        if (engine.stepController.isLoading) {
+          sawLoading = true;
+        } else if (sawLoading) {
+          engine.dispose();
+        }
+      });
+
+      await engine.handle();
+
+      expect(observer.errors, isEmpty);
+      expect(ctx.errors, isEmpty);
+    });
+
+    test('dispose called inside observer.onError skips ctx.onError', () async {
+      final failingStep = ActionStep(
+        'failing',
+        onExecute: (_, __) async => throw Exception('boom'),
+      );
+      late AtomEngine<TestContext> engineRef;
+      final observer = _RecordingAtomObserver(
+        onErrorCallback: (_, __, ___, ____) => engineRef.dispose(),
+      );
+      final ctx = TestContext([TestScenario([failingStep, s1b])]);
+      final engine = AtomEngine<TestContext>(ctx, observer: observer);
+      engineRef = engine;
+      addTearDown(ctx.dispose);
+
+      await engine.handle();
+
+      expect(observer.errors.length, equals(1));
+      expect(ctx.errors, isEmpty);
+    });
+
     test('observer.onError is not called for errors arriving after cancel() or dispose()', () async {
       final cancelCompleter = Completer<AtomStep?>();
       final disposeCompleter = Completer<AtomStep?>();

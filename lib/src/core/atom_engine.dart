@@ -217,8 +217,10 @@ class AtomEngine<T extends AtomContext> {
       session.invalidate();
       _pendingSession = null;
       _stepController.send(failedStep, false);
+      if (_isDisposed) return;
       _notifyError(failedStep, e, st);
-      _context.onError.call(e, st);
+      if (_isDisposed) return;
+      _context.onError(e, st);
       return;
     }
 
