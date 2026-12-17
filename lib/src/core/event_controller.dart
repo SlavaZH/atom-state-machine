@@ -1,59 +1,40 @@
-import 'dart:collection';
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'atom_session.dart';
 import 'event.dart';
 
-/// Контроллер для последовательной отправки и обработки одноразовых событий [AtomEvent].
+/// Контроллер для последовательной асинхронной отправки одноразовых событий [AtomEvent].
 ///
-/// Гарантирует, что события отправляются слушателям в порядке очереди и не теряются,
-/// даже если новое событие отправлено во время уведомления слушателей.
-class EventController extends ChangeNotifier {
-  /// Очередь нераспределенных событий.
-  final Queue<AtomEvent> _queue = Queue<AtomEvent>();
+/// Основан на асинхронном broadcast-потоке [StreamController.broadcast]:
+/// события доставляются всем активным слушателям в порядке FIFO после завершения
+/// текущего синхронного шага/микротаска и не буферизуются при отсутствии слушателей.
+class EventController {
+  final _controller = StreamController<AtomEvent>.broadcast();
 
-  /// Текущее обрабатываемое событие.
-  AtomEvent? _event;
+  /// Поток одноразовых событий [AtomEvent] для подписки из UI.
+  Stream<AtomEvent> get stream => _controller.stream;
 
-  /// Флаг выполнения цикла уведомления слушателей.
-  bool _isNotifying = false;
+  /// Возвращает `true`, если ресурсы контроллера освобождены.
+  bool get isDisposed => _controller.isClosed;
 
-  /// Возвращает текущее активное событие [AtomEvent], о котором уведомляются слушатели.
-  AtomEvent? get event => _event;
-
-  /// Флаг, указывающий, были ли освобождены ресурсы.
-  bool _isDisposed = false;
-
-  /// Добавляет событие [event] в очередь и запускает рассылку слушателям.
+  /// Отправляет событие [event] всем активным слушателям.
   ///
-  /// Если передана неактивная [session] (шаг был отменен или уже завершен),
-  /// событие игнорируется и не доставляется слушателям.
+  /// Если контроллер завершен ([isDisposed] == `true`) или передана неактивная
+  /// [session] (шаг был отменен или уже завершен), событие игнорируется.
   void send(AtomEvent event, {AtomSession? session}) {
-    if (_isDisposed) return;
+    if (_controller.isClosed) return;
     if (session != null && !session.isActive) return;
 
-    _queue.add(event);
-    if (_isNotifying) return;
+    scheduleMicrotask(() {
+      if (_controller.isClosed) return;
 
-    _isNotifying = true;
-    try {
-      while (_queue.isNotEmpty) {
-        _event = _queue.removeFirst();
-        notifyListeners();
-      }
-    } finally {
-      _event = null;
-      _isNotifying = false;
-    }
+      _controller.add(event);
+    });
   }
 
-  /// Освобождает ресурсы контроллера и очищает очередь событий.
-  @override
+  /// Освобождает ресурсы контроллера и закрывает поток событий.
   void dispose() {
-    if (_isDisposed) return;
+    if (_controller.isClosed) return;
 
-    _queue.clear();
-    _event = null;
-    _isDisposed = true;
-    super.dispose();
+    unawaited(_controller.close());
   }
 }

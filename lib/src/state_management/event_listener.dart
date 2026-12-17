@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:flutter/widgets.dart';
 import '../core/core_components.dart';
 import 'atom_scope.dart';
 
 /// Виджет-слушатель для обработки одноразовых событий [AtomEvent] из State Machine.
 ///
-/// Подписывается на [EventController] из контекста [T] и вызывает колбэк [listener]
-/// при наступлении события без перестройки UI.
+/// Подписывается на поток [EventController.stream] из контекста [T] и вызывает колбэк [listener]
+/// при поступлении события без перестройки UI.
 class EventListener<T extends AtomContext> extends StatefulWidget {
   /// Дочерний виджет.
   final Widget child;
@@ -22,27 +23,28 @@ class EventListener<T extends AtomContext> extends StatefulWidget {
 
 /// Состояние для виджета [EventListener].
 class _EventListenerState<T extends AtomContext> extends State<EventListener<T>> {
-  /// Контроллер событий, полученный из контекста [T].
-  late final EventController _controller;
+  /// Подписка на поток одноразовых событий из контекста [T].
+  late final StreamSubscription<AtomEvent> _subscription;
 
   @override
   void initState() {
     super.initState();
-    _controller = AtomScope.contextOf<T>(context).eventController;
-    _controller.addListener(_onEvent);
+    _subscription = AtomScope.contextOf<T>(context)
+        .eventController
+        .stream
+        .listen(_onEvent);
   }
 
-  /// Обработчик уведомлений от [EventController].
-  void _onEvent() {
-    final event = _controller.event;
-    if (event != null && mounted) {
+  /// Обработчик входящего события из [EventController.stream].
+  void _onEvent(AtomEvent event) {
+    if (mounted) {
       widget.listener?.call(context, event);
     }
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_onEvent);
+    unawaited(_subscription.cancel());
     super.dispose();
   }
 

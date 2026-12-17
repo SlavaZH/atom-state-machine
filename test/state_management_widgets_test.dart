@@ -324,7 +324,7 @@ void main() {
 
       expect(ctxRef.disposed, isTrue);
       expect(() => engineRef.stepController.addListener(() {}), throwsFlutterError);
-      expect(() => ctxRef.eventController.addListener(() {}), throwsFlutterError);
+      expect(ctxRef.eventController.isDisposed, isTrue);
     });
 
     testWidgets('recreates context and engine when Key changes', (tester) async {
@@ -1089,6 +1089,52 @@ void main() {
       machineCtx.eventController.send(const TestEvent('after'));
       await tester.pump();
       expect(receivedEvents, equals(['before']));
+    });
+
+    testWidgets('EventListener receives event from execute after transition with isLoading=false and can navigate', (tester) async {
+      const stepB = TestStep('B');
+      const stepC = TestStep('C');
+      final stepA = TestStep(
+        'A',
+        onExecuteWithSession: (ctx, data, session) async {
+          ctx.eventController.send(const TestEvent('jump-c'), session: session);
+          return stepB;
+        },
+      );
+      late AtomEngine<TestContext> engine;
+      bool? loadingWhenReceived;
+      AtomStep? stepWhenReceived;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtomScope<TestContext>(
+            create: (_) => TestContext([TestScenario([stepA, stepB, stepC])]),
+            child: AtomConsumer<TestContext>(
+              eventListener: (ctx, event) {
+                if (event is TestEvent && event.message == 'jump-c') {
+                  final e = AtomScope.engineOf<TestContext>(ctx);
+                  loadingWhenReceived = e.isLoading;
+                  stepWhenReceived = e.currentStep;
+                  e.goTo(stepC);
+                }
+              },
+              builder: (ctx, step, isLoading) {
+                engine = AtomScope.engineOf<TestContext>(ctx);
+                return Text('UI:${(step as TestStep).id}:$isLoading');
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('UI:A:false'), findsOneWidget);
+
+      await engine.handle();
+      await tester.pump();
+
+      expect(loadingWhenReceived, isFalse);
+      expect(stepWhenReceived, equals(stepB));
+      expect(find.text('UI:C:false'), findsOneWidget);
     });
   });
 

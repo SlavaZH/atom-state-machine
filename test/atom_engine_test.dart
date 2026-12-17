@@ -1164,7 +1164,7 @@ void main() {
         engine.dispose();
       });
 
-      test('dispose is idempotent and does not dispose AtomContext.eventController', () {
+      test('dispose is idempotent and does not dispose AtomContext.eventController', () async {
         final ctx = TestContext([const TestScenario([s1a, s1b])]);
         final engine = AtomEngine<TestContext>(ctx);
 
@@ -1176,21 +1176,22 @@ void main() {
         expect(() => engine.stepController.addListener(() {}), throwsFlutterError);
 
         // eventController is still alive (owned by AtomContext, not AtomEngine)
+        expect(ctx.eventController.isDisposed, isFalse);
         final received = <AtomEvent>[];
-        void listener() {
-          final e = ctx.eventController.event;
-          if (e != null) received.add(e);
-        }
-        ctx.eventController.addListener(listener);
+        final sub = ctx.eventController.stream.listen(received.add);
         ctx.eventController.send(const TestEvent('still alive'));
+        await pumpEventQueue();
         expect(received.length, equals(1));
-        ctx.eventController.removeListener(listener);
+        await sub.cancel();
 
         // Disposing AtomContext disposes eventController and is idempotent
         ctx.dispose();
         expect(ctx.customDisposed, isTrue);
+        expect(ctx.eventController.isDisposed, isTrue);
         expect(() => ctx.dispose(), returnsNormally);
-        expect(() => ctx.eventController.addListener(() {}), throwsFlutterError);
+        ctx.eventController.send(const TestEvent('after dispose'));
+        await pumpEventQueue();
+        expect(received.length, equals(1));
       });
 
       test('all public methods are safe no-ops after dispose', () async {
@@ -1259,37 +1260,38 @@ void main() {
   });
 
   group('EventController', () {
-    test('delivers event to all listeners and resets event to null afterwards', () {
+    test('delivers event asynchronously to all listeners', () async {
       final controller = EventController();
       addTearDown(controller.dispose);
 
       final log1 = <String>[];
       final log2 = <String>[];
-      controller.addListener(() {
-        final e = controller.event;
+      final sub1 = controller.stream.listen((e) {
         if (e is TestEvent) log1.add(e.message);
       });
-      controller.addListener(() {
-        final e = controller.event;
+      final sub2 = controller.stream.listen((e) {
         if (e is TestEvent) log2.add(e.message);
+      });
+      addTearDown(() async {
+        await sub1.cancel();
+        await sub2.cancel();
       });
 
       controller.send(const TestEvent('hello'));
+      await pumpEventQueue();
 
       expect(log1, equals(['hello']));
       expect(log2, equals(['hello']));
-      expect(controller.event, isNull);
     });
 
-    test('re-entrant send delivers events in strict FIFO order without dropping events', () {
+    test('re-entrant send delivers events in strict FIFO order without dropping events', () async {
       final controller = EventController();
       addTearDown(controller.dispose);
 
       final log1 = <String>[];
       final log2 = <String>[];
 
-      controller.addListener(() {
-        final e = controller.event;
+      final sub1 = controller.stream.listen((e) {
         if (e is TestEvent) {
           log1.add(e.message);
           if (e.message == 'first') {
@@ -1298,26 +1300,28 @@ void main() {
         }
       });
 
-      controller.addListener(() {
-        final e = controller.event;
+      final sub2 = controller.stream.listen((e) {
         if (e is TestEvent) {
           log2.add(e.message);
         }
       });
+      addTearDown(() async {
+        await sub1.cancel();
+        await sub2.cancel();
+      });
 
       controller.send(const TestEvent('first'));
+      await pumpEventQueue();
 
       expect(log1, equals(['first', 'second']));
       expect(log2, equals(['first', 'second']));
-      expect(controller.event, isNull);
     });
 
-    test('dispose called inside listener clears queued events safely', () {
+    test('dispose called inside listener drops newly queued events safely', () async {
       final controller = EventController();
       final received = <String>[];
 
-      controller.addListener(() {
-        final e = controller.event;
+      final sub = controller.stream.listen((e) {
         if (e is TestEvent) {
           received.add(e.message);
           if (e.message == 'first') {
@@ -1326,10 +1330,46 @@ void main() {
           }
         }
       });
+      addTearDown(sub.cancel);
 
       expect(() => controller.send(const TestEvent('first')), returnsNormally);
+      await pumpEventQueue();
+
       expect(received, equals(['first']));
-      expect(controller.event, isNull);
+      expect(controller.isDisposed, isTrue);
+    });
+
+    test('event sent right before return in execute arrives after transition with isLoading=false', () async {
+      final completer = Completer<void>();
+      final step = ActionStep(
+        'send-and-return',
+        onExecuteWithSession: (ctx, data, session) async {
+          await completer.future;
+          ctx.eventController.send(const TestEvent('done'), session: session);
+          return s1b;
+        },
+      );
+      final m = createMachine([TestScenario([step, s1b, s1c])]);
+
+      bool? loadingInListener;
+      AtomStep? stepInListener;
+      final sub = m.ctx.eventController.stream.listen((e) {
+        if (e is TestEvent && e.message == 'done') {
+          loadingInListener = m.engine.isLoading;
+          stepInListener = m.engine.currentStep;
+          m.engine.goTo(s1c);
+        }
+      });
+      addTearDown(sub.cancel);
+
+      final future = m.engine.handle();
+      completer.complete();
+      await future;
+      await pumpEventQueue();
+
+      expect(loadingInListener, isFalse);
+      expect(stepInListener, equals(s1b));
+      expect(m.engine.currentStep, equals(s1c));
     });
   });
 
@@ -1527,16 +1567,17 @@ void main() {
 
       final m = createMachine([TestScenario([step, s1b, s1c])]);
       final events = <String>[];
-      m.ctx.eventController.addListener(() {
-        final e = m.ctx.eventController.event;
+      final sub = m.ctx.eventController.stream.listen((e) {
         if (e is TestEvent) events.add(e.message);
       });
+      addTearDown(sub.cancel);
 
       final firstFuture = m.engine.handle();
       expect(m.engine.cancel(), isTrue);
 
       // Second run completes cleanly
       await m.engine.handle();
+      await pumpEventQueue();
       expect(m.engine.currentStep, equals(s1b));
       expect(counter.value, equals(222));
       expect(order.value, equals('FRESH_ORDER'));
@@ -1545,6 +1586,7 @@ void main() {
       // First run wakes up late — all its writes and events must be rejected
       firstCompleter.complete();
       await firstFuture;
+      await pumpEventQueue();
 
       expect(m.engine.currentStep, equals(s1b));
       expect(counter.value, equals(222));
@@ -1583,13 +1625,15 @@ void main() {
 
       final events1 = <String>[];
       final events2 = <String>[];
-      m1.ctx.eventController.addListener(() {
-        final e = m1.ctx.eventController.event;
+      final sub1 = m1.ctx.eventController.stream.listen((e) {
         if (e is TestEvent) events1.add(e.message);
       });
-      m2.ctx.eventController.addListener(() {
-        final e = m2.ctx.eventController.event;
+      final sub2 = m2.ctx.eventController.stream.listen((e) {
         if (e is TestEvent) events2.add(e.message);
+      });
+      addTearDown(() async {
+        await sub1.cancel();
+        await sub2.cancel();
       });
 
       final future1 = m1.engine.handle();
@@ -1601,6 +1645,7 @@ void main() {
       c1.complete();
       c2.complete();
       await Future.wait([future1, future2]);
+      await pumpEventQueue();
 
       expect(f1.value, equals('init1'));
       expect(events1, isEmpty);
@@ -1629,16 +1674,17 @@ void main() {
 
       final m = createMachine([TestScenario([step, s1b])]);
       final events = <String>[];
-      m.ctx.eventController.addListener(() {
-        final e = m.ctx.eventController.event;
+      final sub = m.ctx.eventController.stream.listen((e) {
         if (e is TestEvent) events.add(e.message);
       });
+      addTearDown(sub.cancel);
 
       await m.engine.handle();
       expect(m.engine.currentStep, equals(s1b));
 
       leakCompleter.complete();
       await leakedTask;
+      await pumpEventQueue();
 
       expect(field.value, equals('ok'));
       expect(events, isEmpty);
