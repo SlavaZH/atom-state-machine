@@ -8,6 +8,9 @@ import 'atom_observer_scope.dart';
 /// [contextOf] и [engineOf] для получения их из контекста Flutter.
 class AtomScope<T extends AtomContext> extends StatefulWidget {
   /// Включает сворачивание стека навигации при циклических переходах по шагам.
+  ///
+  /// Читается один раз при создании движка [AtomEngine]; последующее изменение
+  /// параметра без смены [Key] на уже созданный движок не влияет.
   final bool collapseStack;
 
   /// Фабрика для создания экземпляра контекста [T].
@@ -33,6 +36,8 @@ class AtomScope<T extends AtomContext> extends StatefulWidget {
   ///
   /// Если не передан, автоматически используется наблюдатель из ближайшего
   /// предка [AtomObserverScope] (если он присутствует в дереве).
+  /// Читается один раз при создании движка [AtomEngine]; последующее изменение
+  /// параметра без смены [Key] на уже созданный движок не влияет.
   final AtomObserver? observer;
 
   /// Дочернее дерево виджетов.

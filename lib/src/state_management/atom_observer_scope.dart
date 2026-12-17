@@ -4,8 +4,9 @@ import '../core/core_components.dart';
 /// Виджет-провайдер для внедрения [AtomObserver] в дерево виджетов.
 ///
 /// Размещается один раз в корне приложения (например, рядом с DI-скоупом или над `MaterialApp`).
-/// Все вложенные [AtomScope] автоматически подхватывают этого наблюдателя,
-/// если им не передан собственный локальный `observer`.
+/// Все вложенные [AtomScope] автоматически подхватывают этого наблюдателя один раз
+/// при создании движка, если им не передан собственный локальный `observer`.
+/// Последующая смена `observer` на уже созданные движки не влияет.
 class AtomObserverScope extends InheritedWidget {
   /// Наблюдатель за ошибками для всех вложенных [AtomScope].
   final AtomObserver observer;
@@ -26,6 +27,5 @@ class AtomObserverScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(AtomObserverScope oldWidget) =>
-      observer != oldWidget.observer;
+  bool updateShouldNotify(AtomObserverScope oldWidget) => false;
 }
