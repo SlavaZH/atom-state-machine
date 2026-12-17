@@ -647,6 +647,36 @@ void main() {
       expect(buildCount, equals(1));
     });
 
+    testWidgets('rebuilds when resetStack changes isStartPoint', (tester) async {
+      const stepA = TestStep('A');
+      const stepB = TestStep('B');
+      late AtomEngine<TestContext> engine;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AtomScope<TestContext>(
+            create: (_) => TestContext([const TestScenario([stepA, stepB])]),
+            child: StepBuilder<TestContext>(
+              builder: (ctx, step, isLoading) {
+                engine = AtomScope.engineOf<TestContext>(ctx);
+                return Text('${(step as TestStep).id}:start=${engine.isStartPoint}');
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('A:start=true'), findsOneWidget);
+
+      engine.goTo(stepB);
+      await tester.pump();
+      expect(find.text('B:start=false'), findsOneWidget);
+
+      engine.resetStack();
+      await tester.pump();
+      expect(find.text('B:start=true'), findsOneWidget);
+    });
+
     testWidgets('updates UI cleanly when goToAndHandle is cancelled via engine.cancel()', (tester) async {
       final completer = Completer<AtomStep?>();
       const stepA = TestStep('A');

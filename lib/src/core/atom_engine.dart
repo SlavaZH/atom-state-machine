@@ -306,13 +306,15 @@ class AtomEngine<T extends AtomContext> {
   /// Очищает стек истории шагов.
   ///
   /// Если текущий шаг не исключен из стека ([AtomStep.exceptFromStack] == false), он остается единственным элементом в стеке.
+  /// При реальном изменении стека ([isStartPoint] сменяется с `false` на `true`) уведомляет слушателей [stepController].
   void resetStack() {
-    if (_stepController.isLoading || _isDisposed || _stack.isEmpty) return;
+    if (_stepController.isLoading || _isDisposed || isStartPoint) return;
 
     _stack.clear();
     if (!currentStep.exceptFromStack) {
       _stack.add(currentStep);
     }
+    _stepController.send(currentStep, false, force: true);
   }
 
   /// Освобождает ресурсы движка и завершает работу [stepController].

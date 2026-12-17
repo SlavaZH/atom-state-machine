@@ -535,6 +535,31 @@ void main() {
         expect(m.engine.currentStep, equals(s1b));
       });
 
+      test('resetStack notifies stepController listeners only when isStartPoint actually changes', () {
+        final m = createMachine([
+          const TestScenario([s1a, s1b]),
+        ]);
+
+        var notifications = 0;
+        m.engine.stepController.addListener(() => notifications++);
+
+        // Already at start point -> no-op, no notification
+        m.engine.resetStack();
+        expect(notifications, equals(0));
+
+        // Navigate forward, then resetStack -> notifies once
+        m.engine.goTo(s1b);
+        notifications = 0;
+
+        m.engine.resetStack();
+        expect(m.engine.isStartPoint, isTrue);
+        expect(notifications, equals(1));
+
+        // Calling resetStack again at start point -> no extra notification
+        m.engine.resetStack();
+        expect(notifications, equals(1));
+      });
+
       test('collapseStack=false keeps full cyclic history up to maxStackLength (500)', () {
         final m = createMachine(
           [const TestScenario([s1a, s1b])],

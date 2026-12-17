@@ -48,10 +48,12 @@ class StepController extends ChangeNotifier implements StepStateListenable {
   bool get isDisposed => _isDisposed;
 
   /// Обновляет текущий шаг [step] и статус загрузки [isLoading], затем уведомляет слушателей.
-  void send(AtomStep step, [bool isLoading = false]) {
+  ///
+  /// Если [force] == `true`, уведомление отправляется даже если [step] и [isLoading] не изменились.
+  void send(AtomStep step, bool isLoading, {bool force = false}) {
     if (_isDisposed) return;
 
-    if (_step == step && _isLoading == isLoading) return;
+    if (!force && _step == step && _isLoading == isLoading) return;
 
     _step = step;
     _isLoading = isLoading;
